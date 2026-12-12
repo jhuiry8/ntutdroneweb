@@ -1,10 +1,14 @@
 name: Run Unit Tests & Verify Build
 
+# Runs on develop pushes and on every pull request into main or develop.
+# Pushes to main do not trigger it here: deploy.yml calls this workflow first and
+# only deploys when it passes, so the tests are not run twice for the same commit.
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ develop ]
   pull_request:
     branches: [ main, develop ]
+  workflow_call:
 
 jobs:
   test:
