@@ -9,8 +9,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout)
 
 from . import autostart, i18n, saved_session
-from .api import DEFAULT_SERVER, ApiClient, ApiError, normalize_base_url
+from .api import DEFAULT_SERVER, ApiClient, ApiError, UrllibTransport, normalize_base_url
 from .icons import app_icon, app_pixmap, icon
+from .responsive import ResponsiveTransport
 from .updater import check_and_offer
 from .widgets import busy, show_error
 
@@ -171,7 +172,8 @@ class LoginDialog(QDialog):
         url = normalize_base_url(self.server.text())
         if not url:
             return
-        self.client = ApiClient(url)
+        # Calls made on the UI thread wait on a worker thread, so the window keeps repainting.
+        self.client = ApiClient(url, ResponsiveTransport(UrllibTransport()))
         self._captcha_server = url
         self.captcha_answer.clear()
         try:
