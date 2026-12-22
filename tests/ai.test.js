@@ -242,7 +242,7 @@ test('weekly report runs without AI, hides restricted figures, and posts to the 
 
     // The Cron trigger stores another report.
     const pending = [];
-    await worker.scheduled({ cron: '0 1 * * 1' }, env, { waitUntil: promise => pending.push(promise) });
+    await worker.scheduled({ cron: '0 1 * * MON' }, env, { waitUntil: promise => pending.push(promise) });
     await Promise.all(pending);
     assert.equal(JSON.parse(store.get('ai:reports')).length, 2);
 });

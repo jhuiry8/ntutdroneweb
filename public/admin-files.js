@@ -121,6 +121,7 @@
     async function load(more) {
         if (state.loading) return;
         state.loading = true;
+        if (!more && !state.items.length) $('files-grid').innerHTML = '<p style="color:var(--text-muted);">載入中…</p>';
         try {
             if (!state.config) { state.config = await api('/api/files/config'); fillSelects(); }
             var data = await api('/api/files?' + query(more ? state.cursor : ''));

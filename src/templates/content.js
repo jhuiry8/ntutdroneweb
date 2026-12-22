@@ -4,17 +4,23 @@ import { escapeHtml, sanitizeContent } from '../html.js';
 import { getHeader, getFooter } from './layout.js';
 
 // 2. Render Blog List Page
-export function renderBlogList(posts = [], lang = 'zh') {
+export function renderBlogList(posts = [], lang = 'zh', query = '') {
     lang = lang === 'en' ? 'en' : 'zh';
     const t = locales[lang];
+    query = String(query || '').trim();
     let postsListHtml = '';
+    const searchHtml = query ? `
+                <p class="text-center" style="color: var(--text-secondary); margin: -20px 0 30px;">
+                    ${lang === 'zh' ? `搜尋「${escapeHtml(query)}」：找到 ${posts.length} 篇` : `Search “${escapeHtml(query)}”: ${posts.length} found`}
+                    · <a href="/blog?lang=${lang}">${lang === 'zh' ? '看全部文章' : 'Show all posts'}</a>
+                </p>` : '';
     
     if (posts.length === 0) {
         postsListHtml = `
             <div class="about-card text-center" style="grid-column: span 3; padding: 80px 40px;">
                 <i data-lucide="book-open" style="width: 64px; height: 64px; color: var(--color-cyan); margin-bottom: 24px; opacity: 0.5;"></i>
-                <h3>${lang === 'zh' ? '尚無文章' : 'No Articles'}</h3>
-                <p style="color: var(--text-muted); margin-top: 8px;">${t.blogEmpty}</p>
+                <h3>${query ? (lang === 'zh' ? '找不到符合的文章' : 'No matching posts') : (lang === 'zh' ? '尚無文章' : 'No Articles')}</h3>
+                <p style="color: var(--text-muted); margin-top: 8px;">${query ? (lang === 'zh' ? '換個關鍵字試試看。' : 'Try other words.') : t.blogEmpty}</p>
             </div>
         `;
     } else {
@@ -40,7 +46,7 @@ export function renderBlogList(posts = [], lang = 'zh') {
                 <div class="section-header text-center">
                     <h1 class="section-title">${t.blogAllTitle}</h1>
                     <p class="section-subtitle">${t.blogAllDesc}</p>
-                </div>
+                </div>${searchHtml}
                 <div class="about-grid blog-grid" style="grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 30px;">
                     ${postsListHtml}
                 </div>

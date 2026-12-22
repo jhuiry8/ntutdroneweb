@@ -323,7 +323,7 @@ test('the Monday cron builds the report and does not send loan reminders', async
     const late = await f.json('/api/forms', 'member', 'POST', { type: 'equipment-loan', data: loanData([assetItem(asset)], { startDate: dayOffset(-10), endDate: dayOffset(-3) }) });
     await f.json(`/api/loans/${late.body.id}/lend`, 'cadre', 'POST');
     const pending = [];
-    await worker.scheduled({ cron: '0 1 * * 1' }, f.env, { waitUntil: promise => pending.push(promise) });
+    await worker.scheduled({ cron: '0 1 * * MON' }, f.env, { waitUntil: promise => pending.push(promise) });
     await Promise.all(pending);
     assert.equal((await f.json('/api/announcements', 'cadre')).body.length, 0);
 });
