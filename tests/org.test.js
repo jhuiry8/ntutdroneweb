@@ -719,12 +719,14 @@ test('the dashboard shows only the sections an account may use', async () => {
     const f = fixture();
     await f.as('intern', ['intern']);
     const html = (await f.request('/admin/dashboard', 'intern')).body;
-    assert.ok(!html.includes("showPanel('finance')") && !html.includes("showPanel('members')") && !html.includes("showPanel('users')"));
-    assert.ok(html.includes("showPanel('officers')"), 'holders of a position can open the roster page to edit their own profile');
+    // Nav buttons open a panel with data-on-click='["showPanel","<name>"]' (public/actions.js).
+    const opens = (page, panel) => page.includes(`"showPanel","${panel}"`);
+    assert.ok(!opens(html, 'finance') && !opens(html, 'members') && !opens(html, 'users'));
+    assert.ok(opens(html, 'officers'), 'holders of a position can open the roster page to edit their own profile');
     assert.ok(!html.includes('id="panel-users"') && !html.includes('href="/admin/events"'));
-    assert.ok(html.includes("showPanel('equipment')"));
+    assert.ok(opens(html, 'equipment'));
     const admin = (await f.request('/admin/dashboard', 'admin')).body;
-    for (const panel of ['finance', 'members', 'users', 'officers']) assert.ok(admin.includes(`showPanel('${panel}')`), panel);
+    for (const panel of ['finance', 'members', 'users', 'officers']) assert.ok(opens(admin, panel), panel);
     assert.ok(admin.includes('帳號、職位與權限') && admin.includes('幹部名冊'));
     assert.ok(!admin.includes('帳號與權限<'));
     const body = (await f.request('/admin/dashboard', 'intern')).body;
