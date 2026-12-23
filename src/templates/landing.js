@@ -208,10 +208,11 @@ export function renderLandingPage(latestPosts = [], lang = 'zh', override = {}) 
                     <h1 class="hero-title">${heroTitle}</h1>
                     <p class="hero-description">${heroDesc}</p>
                     
-                    <div class="hero-search-box">
-                        <input type="text" class="hero-search-input" placeholder="搜尋飛行教學、考照題庫、器材出借與社團活動..." id="hero-search-input" onkeydown="if(event.key==='Enter'){ window.location.href='/blog?lang=${lang}'; }">
-                        <button class="hero-search-btn" onclick="window.location.href='/blog?lang=${lang}';"><i data-lucide="search"></i> ${lang === 'zh' ? '搜尋' : 'Search'}</button>
-                    </div>
+                    <form class="hero-search-box" action="/blog" method="get" role="search">
+                        <input type="hidden" name="lang" value="${lang}">
+                        <input type="search" name="q" maxlength="100" class="hero-search-input" placeholder="${lang === 'zh' ? '搜尋飛行教學、考照題庫、器材出借與社團活動...' : 'Search posts on flying, licences, equipment and events...'}" id="hero-search-input" aria-label="${lang === 'zh' ? '搜尋文章' : 'Search posts'}">
+                        <button type="submit" class="hero-search-btn"><i data-lucide="search"></i> ${lang === 'zh' ? '搜尋' : 'Search'}</button>
+                    </form>
                 </div>
                 <div class="hero-logo-right" style="flex: 0 0 auto; display: flex; justify-content: center; align-items: center;">
                     <div style="background: #ffffff; padding: 24px 32px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.12); border: 1px solid #e0e4e8; max-width: 380px; text-align: center;">

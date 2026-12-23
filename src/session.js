@@ -3,6 +3,7 @@
 import { parseCookies } from './request.js';
 import { SITE_SETTINGS_KEY } from './kv-keys.js';
 import { orgStoreRequest } from './org-store.js';
+import { listKvKeys } from './kv-list.js';
 
 // CAPTCHA challenges, login counters and the CMS content lists go through one
 // serialized Durable Object, so concurrent requests cannot race them.
@@ -27,9 +28,9 @@ export async function giveBackAttempt(env, keys) {
 }
 
 export async function listUsers(env) {
-    const keys = await env.DRONE_DB.list({ prefix: 'user:' });
-    const users = await Promise.all(keys.keys.map(async key => {
-        try { return JSON.parse(await env.DRONE_DB.get(key.name)); } catch { return null; }
+    const names = await listKvKeys(env.DRONE_DB, 'user:');
+    const users = await Promise.all(names.map(async name => {
+        try { return JSON.parse(await env.DRONE_DB.get(name)); } catch { return null; }
     }));
     return users.filter(user => user && typeof user.username === 'string');
 }

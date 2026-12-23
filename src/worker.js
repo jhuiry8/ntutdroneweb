@@ -53,13 +53,15 @@ export { OrgStore } from './org-store.js';
 const WEEKLY_REPORT_CRON = '0 1 * * 1';
 const LOAN_REMINDER_CRON = '0 18 * * *';
 
-// The pages still use inline scripts and onclick handlers, so 'unsafe-inline'
-// is needed for scripts. The policy still blocks plugins, <base> hijacking,
-// framing, cross-origin form posts and fetch() to other origins, and only
-// loads scripts from this site and Cloudflare Turnstile.
-const CONTENT_SECURITY_POLICY = [
+// Scripts only load from files on this site and from Cloudflare Turnstile: no inline
+// <script> blocks and no inline handler attributes, so text that slips past escaping
+// cannot run as script. Pages declare handlers with data-on-click etc. (public/actions.js);
+// tests/csp.test.js fails if an inline handler or inline script comes back.
+// The policy also blocks plugins, <base> hijacking, framing, cross-origin form posts
+// and fetch() to other origins.
+export const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+    "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' https: data:",
