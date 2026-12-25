@@ -4,7 +4,8 @@ name: Staging site (測試機)
 #   push to develop          redeploys the Preview; seeds it the first time (when staging KV is empty)
 #   Run workflow, reset=true  deletes the Preview and the staging KV data, redeploys and seeds again
 # On pull requests into develop, the seed-check job starts the site locally with `wrangler dev`
-# (no Cloudflare account needed), fills it with the same fake data and takes screenshots.
+# (no Cloudflare account needed) and fills it with the same fake data, so a broken seed or a
+# Worker that won't start shows up before merge. PR screenshots come from the separate screenshot CI.
 on:
   push:
     branches: [ develop ]
@@ -27,8 +28,8 @@ env:
   STAGING_KV_TITLE: ntut-drone-web-staging
 
 jobs:
-  # Starts the Worker in the real runtime, seeds it and screenshots the main pages.
-  # Catches what unit tests and `wrangler deploy --dry-run` can't, such as a Worker that won't start.
+  # Starts the Worker in the real runtime and seeds it. Catches what unit tests and
+  # `wrangler deploy --dry-run` can't, such as a Worker that won't start.
   seed-check:
     runs-on: ubuntu-latest
     steps:
@@ -50,21 +51,12 @@ jobs:
       - name: Seed fake data
         env:
           STAGING_PASSWORD: local-check-password
-        run: node scripts/staging/seed.mjs --url http://127.0.0.1:8787 --local --keep-session .staging-session
-      - name: Install a browser for screenshots
-        run: |
-          mkdir -p /tmp/shots-tool && cd /tmp/shots-tool && npm init -y > /dev/null && npm i --no-audit --no-fund playwright@1
-          /tmp/shots-tool/node_modules/.bin/playwright install --with-deps chromium
-      - name: Take screenshots
-        run: NODE_PATH=/tmp/shots-tool/node_modules node scripts/staging/screenshots.mjs --url http://127.0.0.1:8787 --session-file .staging-session --out staging-screenshots
+        run: node scripts/staging/seed.mjs --url http://127.0.0.1:8787 --local
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: staging-screenshots
-          path: |
-            staging-screenshots/
-            wrangler-dev.log
-          if-no-files-found: warn
+          name: wrangler-dev-log
+          path: wrangler-dev.log
 
   deploy-preview:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'

@@ -48,7 +48,7 @@ develop 每次更新，`.github/workflows/staging.yml` 會把它部署成 Cloudf
 * **重置**：到 Actions → **Staging site (測試機)** → Run workflow，勾選 `reset`，會刪掉 Preview 和 staging KV 的資料後重新部署、重新填入假資料。
 * **只要設定一次**：在 GitHub Settings → Secrets and variables → Actions 新增 `STAGING_PASSWORD`（至少 8 字元）。`CLOUDFLARE_API_TOKEN` 需要 Workers KV Storage 與 Workers R2 Storage 的編輯權限（部署正式站用的權杖通常已經有）。
 * Preview 網址預設任何人都能開。只是假資料，但若不想讓外人看到，可以在 Cloudflare 後台用 Cloudflare Access 加上登入。
-* 對 develop 開的每個 PR 會在 GitHub 的機器上用 `wrangler dev` 啟動網站、填入同一份假資料並截圖，截圖放在該次執行的 `staging-screenshots` 成品（artifact）裡，不需要 Cloudflare 帳號。
+* 對 develop 開的每個 PR 會在 GitHub 的機器上用 `wrangler dev` 啟動網站並填入同一份假資料，確認網站能啟動、假資料建得起來，不需要 Cloudflare 帳號。
 * 自己電腦也能跑：`npx wrangler dev` 啟動後，另開終端機執行 `STAGING_PASSWORD=至少八個字 node scripts/staging/seed.mjs --url http://localhost:8787 --local`。
 
 ## 🚀 完整部署教學 (完全免本地指令流程)

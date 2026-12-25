@@ -5,6 +5,4 @@ deno.lock
 desktop/screenshots/
 __pycache__/
 *.pyc
-.staging-session
-staging-screenshots/
 wrangler-dev.log
