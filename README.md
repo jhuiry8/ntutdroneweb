@@ -209,7 +209,7 @@
 * **選填設定**（Cloudflare Worker 變數）：
   * `AI_DAILY_LIMIT`：每人每日 AI 使用次數上限（1–1000，預設 30）。AI 助理每問一題算 1 次。
   * `REPORT_WEBHOOK_URL`（建議設為加密變數）：Discord 或 Slack 的 Incoming Webhook 網址，設定後週報會自動發送到社團群組。
-  * 排程設定在 `wrangler.toml` 的 `[triggers] crons`（預設 `0 1 * * 1`，即每週一 UTC 01:00）。未設定 AI 金鑰時，週報仍會產生系統統計，只是沒有 AI 摘要。
+  * 排程設定在 `wrangler.toml` 的 `[triggers] crons`（預設 `0 1 * * MON`，即每週一 UTC 01:00。Cloudflare 的星期數字 1 是星期日，請用 MON 這類英文縮寫）。未設定 AI 金鑰時，週報仍會產生系統統計，只是沒有 AI 摘要。
 * **個資提醒**：AI 助理查社員資料時不會取得電話與 Email；「AI 整理雜亂名單」則會把貼上的名單送到 AI 服務商（Groq 或 Google），送出前會再次提醒，建議先刪除不需要的欄位。
 * AI 可能出錯，金額、人數等重要數字請以系統頁面為準。
 
