@@ -4,8 +4,7 @@ import { hasPermission, hasAnyPermission } from './auth.js';
 import { FREE_TRIAL_CLASSES, MEMBER_LEVELS, membershipStatus } from './membership.js';
 import { escapeHtml } from './html.js';
 import { findMemberByIdentity } from './meetings.js';
-import { MEMBERS_KEY } from './kv-keys.js';
-import { parseStoredList } from './validation.js';
+import { readRecords, updateRecords } from './record-store.js';
 import { ClassError, academicYearOf, applyTrialDelta, attendeeFromMember, classCsv, classListView, classView, publicClassView, requireToken, trialSummary } from './classes.js';
 
 const json = (body, status = 200) => Response.json(body, { status });
@@ -27,12 +26,10 @@ export async function classAttendanceCounts(env, today = new Date()) {
     catch (error) { console.error('Class attendance counts failed', error?.message || String(error)); return {}; }
 }
 
-// ---- Roster (KV) ---------------------------------------------------------
-// The roster is one JSON list under members:list, so every write below is a read-modify-write of
-// the whole list. Each helper reads right before it writes and changes only the fields it owns
-// (trialUses / trialYear, or one appended member), which keeps the window for a lost update to a
-// few milliseconds. It cannot be closed without moving the roster into a Durable Object.
-async function readRoster(env) { return parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY)); }
+// ---- Roster (RecordStore) ---------------------------------------------------
+// The roster lives in the RecordStore Durable Object (record-store.js). updateRecords() redoes a
+// change when someone else saved in between, so a check-in never overwrites another officer's edit.
+async function readRoster(env) { return readRecords(env, 'members'); }
 
 // adjustments: [{ memberId, delta, year }]. Applied in one read-modify-write.
 // Mirrors a manual change of the roster counter into the class store's ledger (best effort).
@@ -43,27 +40,27 @@ export async function syncTrialLedger(env, memberId, year, value) {
 }
 
 export async function adjustTrialUses(env, adjustments, today = new Date()) {
-    const members = await readRoster(env);
-    let changed = false;
-    for (const { memberId, delta, year } of adjustments) {
-        const member = members.find(item => item.id === memberId);
-        if (member && applyTrialDelta(member, delta, year, today)) { member.updatedAt = new Date().toISOString(); changed = true; }
-    }
-    if (changed) await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members));
-    return changed;
+    return updateRecords(env, 'members', members => {
+        let changed = false;
+        for (const { memberId, delta, year } of adjustments) {
+            const member = members.find(item => item.id === memberId);
+            if (member && applyTrialDelta(member, delta, year, today)) { member.updatedAt = new Date().toISOString(); changed = true; }
+        }
+        return { list: changed ? members : undefined, value: changed };
+    });
 }
 
 // Adds a trial member for a visitor who chose to join. If the 學號 appeared on the roster in the
 // meantime, the existing entry is returned unchanged.
 async function addTrialMember(env, { name, studentId }, today = new Date()) {
-    const members = await readRoster(env);
-    const existing = members.find(item => String(item.studentId || '').replace(/\s+/g, '').toUpperCase() === studentId);
-    if (existing) return { member: existing, existed: true };
-    const now = new Date().toISOString();
-    const member = { id: crypto.randomUUID(), name, studentId, email: '', phone: '', position: '', note: '透過社課簽到加入', joinedAt: now.slice(0, 10), level: 'trial', feeStatus: 'unpaid', feeSemester: '', trialUses: 0, trialYear: academicYearOf(today), createdAt: now, updatedAt: now };
-    members.push(member);
-    await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members));
-    return { member, existed: false };
+    return updateRecords(env, 'members', members => {
+        const existing = members.find(item => String(item.studentId || '').replace(/\s+/g, '').toUpperCase() === studentId);
+        if (existing) return { value: { member: existing, existed: true } };
+        const now = new Date().toISOString();
+        const member = { id: crypto.randomUUID(), name, studentId, email: '', phone: '', position: '', note: '透過社課簽到加入', joinedAt: now.slice(0, 10), level: 'trial', feeStatus: 'unpaid', feeSemester: '', trialUses: 0, trialYear: academicYearOf(today), createdAt: now, updatedAt: now };
+        members.push(member);
+        return { list: members, value: { member, existed: false } };
+    });
 }
 
 // ---- Public page ---------------------------------------------------------

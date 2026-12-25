@@ -50,6 +50,11 @@ class_name = "FlightStore"
 name = "ORG_STORE"
 class_name = "OrgStore"
 
+# Member roster and finance ledger (社員名冊、收支帳目). See src/record-store.js.
+[[durable_objects.bindings]]
+name = "RECORD_STORE"
+class_name = "RecordStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["EquipmentStore"]
@@ -91,6 +96,11 @@ new_sqlite_classes = ["FlightStore"]
 [[migrations]]
 tag = "v12"
 new_sqlite_classes = ["OrgStore"]
+
+# Roster and ledger moved out of KV (records:* in RecordStore). v10 and v11 stay reserved, see above.
+[[migrations]]
+tag = "v13"
+new_sqlite_classes = ["RecordStore"]
 
 # File library (檔案庫): photos and documents are stored in this R2 bucket. See README「檔案庫」.
 [[r2_buckets]]

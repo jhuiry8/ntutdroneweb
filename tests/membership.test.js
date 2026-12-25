@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
+import { createRecordStore } from './helpers/org-store.js';
 import { semesterOf, previousSemester, nextSemester, membershipStatus, receiptFeeType, feePrices, parseMemberLevel, parseFeeStatus } from '../src/membership.js';
 import { DEFAULT_REGULATIONS } from '../src/regulations.js';
 import { assemblyThresholds, checkAssembly, checkProposalSource } from '../src/regulation-rules.js';
@@ -18,11 +19,12 @@ function fixture() {
         store.set(`user:${role}`, JSON.stringify({ username: role, role, active: true, version: 'v1' }));
         store.set(`session:${role}`, JSON.stringify({ username: role, version: 'v1' }));
     }
+    const env = { DRONE_DB: db, RECORD_STORE: createRecordStore() };
     const request = (path, role, method = 'GET', body) => worker.fetch(new Request(`https://example.com${path}`, {
         method,
         headers: { ...(role ? { Cookie: `session=${role}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }), { DRONE_DB: db });
+    }), env);
     return { store, request };
 }
 

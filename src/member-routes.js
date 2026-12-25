@@ -4,7 +4,8 @@ import { hasPermission, hasAnyPermission } from './auth.js';
 import { PayloadTooLargeError, readJsonLimited, readJsonObject } from './request.js';
 import { sessionUser, listUsers } from './session.js';
 import { ValidationError, financeAmount, financeText, financeDate, importedDate, parseStoredList } from './validation.js';
-import { MEMBERS_KEY, MEMBERSHIP_RECEIPTS_KEY } from './kv-keys.js';
+import { MEMBERSHIP_RECEIPTS_KEY } from './kv-keys.js';
+import { readRecords, updateRecords } from './record-store.js';
 import { academicYearOf, trialSummary, trialUsesIn } from './classes.js';
 import { classAttendanceCounts, syncTrialLedger } from './class-routes.js';
 
@@ -65,32 +66,35 @@ export async function handleMemberRequest(request, env) {
         if (contentLength > 1_000_000) throw new PayloadTooLargeError(1_000_000);
         const body = await readJsonLimited(request, 1_000_000);
         if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 500) return Response.json({ error: '一次匯入需為 1 至 500 筆資料' }, { status: 400 });
-        const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
         const normalized = body.rows.map((row, index) => normalizeMemberInput(row, index));
-        const seenIds = new Set(members.map(member => String(member.studentId || '').trim().toUpperCase()).filter(Boolean));
-        const seenNames = new Set(members.map(member => String(member.name || '').trim().toLowerCase()).filter(Boolean));
-        const seenNamesWithoutId = new Set(members.filter(member => !String(member.studentId || '').trim()).map(member => String(member.name || '').trim().toLowerCase()).filter(Boolean));
-        const fresh = [], skipped = [];
-        for (let index = 0; index < normalized.length; index++) {
-            const item = normalized[index];
-            const id = item.studentId, name = item.name.toLowerCase();
-            if (id ? (seenIds.has(id) || (name && seenNamesWithoutId.has(name))) : (name && seenNames.has(name))) { skipped.push({ row: index + 1, name: item.name, studentId: id }); continue; }
-            if (id) seenIds.add(id);
-            if (name) { seenNames.add(name); if (!id) seenNamesWithoutId.add(name); }
-            fresh.push(item);
-        }
-        const now = new Date().toISOString();
-        const imported = fresh.map(item => ({ id: crypto.randomUUID(), ...item, createdAt: now, updatedAt: now }));
-        if (imported.length) await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify([...members, ...imported]));
-        return Response.json({ imported: imported.length, skipped: skipped.length, skippedRows: skipped }, { status: 201 });
+        return updateRecords(env, 'members', members => {
+            const seenIds = new Set(members.map(member => String(member.studentId || '').trim().toUpperCase()).filter(Boolean));
+            const seenNames = new Set(members.map(member => String(member.name || '').trim().toLowerCase()).filter(Boolean));
+            const seenNamesWithoutId = new Set(members.filter(member => !String(member.studentId || '').trim()).map(member => String(member.name || '').trim().toLowerCase()).filter(Boolean));
+            const fresh = [], skipped = [];
+            for (let index = 0; index < normalized.length; index++) {
+                const item = normalized[index];
+                const id = item.studentId, name = item.name.toLowerCase();
+                if (id ? (seenIds.has(id) || (name && seenNamesWithoutId.has(name))) : (name && seenNames.has(name))) { skipped.push({ row: index + 1, name: item.name, studentId: id }); continue; }
+                if (id) seenIds.add(id);
+                if (name) { seenNames.add(name); if (!id) seenNamesWithoutId.add(name); }
+                fresh.push(item);
+            }
+            const now = new Date().toISOString();
+            const imported = fresh.map(item => ({ id: crypto.randomUUID(), ...item, createdAt: now, updatedAt: now }));
+            return {
+                list: imported.length ? [...members, ...imported] : undefined,
+                value: Response.json({ imported: imported.length, skipped: skipped.length, skippedRows: skipped }, { status: 201 })
+            };
+        });
     }
 
     if (path === '/api/members' && ['GET', 'POST'].includes(method)) {
         const user = await sessionUser(request, env);
         if (!user) return Response.json({ error: '未授權' }, { status: 401 });
         if (!hasAnyPermission(user, method === 'GET' ? ['members.view', 'members.edit'] : ['members.edit'])) return Response.json({ error: '權限不足' }, { status: 403 });
-        const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
         if (method === 'GET') {
+            const members = await readRecords(env, 'members');
             const query = String(url.searchParams.get('q') || '').trim().toLowerCase();
             const filter = String(url.searchParams.get('filter') || '');
             const accounts = await accountsByMemberId(env);
@@ -107,11 +111,12 @@ export async function handleMemberRequest(request, env) {
         const body = await readJsonObject(request);
         const fields = normalizeMemberInput(body);
         const studentId = fields.studentId;
-        if (studentId && members.some(member => String(member.studentId || '').trim().toUpperCase() === studentId)) return Response.json({ error: '學號已存在' }, { status: 409 });
-        const member = { id: crypto.randomUUID(), ...fields, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-        members.push(member);
-        await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members));
-        return Response.json(memberView(member), { status: 201 });
+        return updateRecords(env, 'members', members => {
+            if (studentId && members.some(member => String(member.studentId || '').trim().toUpperCase() === studentId)) return { value: Response.json({ error: '學號已存在' }, { status: 409 }) };
+            const member = { id: crypto.randomUUID(), ...fields, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+            members.push(member);
+            return { list: members, value: Response.json(memberView(member), { status: 201 }) };
+        });
     }
 
     // Bulk update or delete selected roster entries (全選後批次修改).
@@ -122,28 +127,33 @@ export async function handleMemberRequest(request, env) {
         const body = await readJsonObject(request);
         const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter(id => typeof id === 'string'))] : [];
         if (!ids.length || ids.length > 1000) return Response.json({ error: '請選擇 1 至 1,000 位社員' }, { status: 400 });
-        const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
         const selected = new Set(ids);
-        const targets = members.filter(member => selected.has(member.id));
-        if (targets.length !== ids.length) return Response.json({ error: '部分社員已不存在，請重新整理後再試' }, { status: 409 });
         if (body.action === 'delete') {
-            await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members.filter(member => !selected.has(member.id))));
+            const deleted = await updateRecords(env, 'members', members => {
+                const count = members.filter(member => selected.has(member.id)).length;
+                if (count !== ids.length) return { value: null };
+                return { list: members.filter(member => !selected.has(member.id)), value: count };
+            });
+            if (deleted === null) return Response.json({ error: '部分社員已不存在，請重新整理後再試' }, { status: 409 });
             for (const account of (await listUsers(env)).filter(item => selected.has(item.memberId))) {
                 delete account.memberId;
                 await env.DRONE_DB.put(`user:${account.username}`, JSON.stringify(account));
             }
-            return Response.json({ updated: 0, deleted: targets.length });
+            return Response.json({ updated: 0, deleted });
         }
         const changes = {};
         if (body.level) changes.level = body.level;
         if (body.feeStatus) { changes.feeStatus = body.feeStatus; changes.feeSemester = body.feeSemester || ''; }
         if (!Object.keys(changes).length) return Response.json({ error: '請選擇要修改的身分或社費狀態' }, { status: 400 });
-        // Validate every row first so a bad value changes nothing.
-        const updates = targets.map(member => normalizeMemberInput({ ...member, ...changes, ...(changes.feeStatus ? {} : { feeSemester: member.feeSemester }) }, null, false));
-        const now = new Date().toISOString();
-        targets.forEach((member, index) => Object.assign(member, { level: updates[index].level, feeStatus: updates[index].feeStatus, feeSemester: updates[index].feeSemester, updatedAt: now }));
-        await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members));
-        return Response.json({ updated: targets.length, deleted: 0 });
+        return updateRecords(env, 'members', members => {
+            const targets = members.filter(member => selected.has(member.id));
+            if (targets.length !== ids.length) return { value: Response.json({ error: '部分社員已不存在，請重新整理後再試' }, { status: 409 }) };
+            // Validate every row first so a bad value changes nothing.
+            const updates = targets.map(member => normalizeMemberInput({ ...member, ...changes, ...(changes.feeStatus ? {} : { feeSemester: member.feeSemester }) }, null, false));
+            const now = new Date().toISOString();
+            targets.forEach((member, index) => Object.assign(member, { level: updates[index].level, feeStatus: updates[index].feeStatus, feeSemester: updates[index].feeSemester, updatedAt: now }));
+            return { list: members, value: Response.json({ updated: targets.length, deleted: 0 }) };
+        });
     }
 
     if (path.startsWith('/api/members/') && method === 'PATCH') {
@@ -151,18 +161,21 @@ export async function handleMemberRequest(request, env) {
         if (!user) return Response.json({ error: '未授權' }, { status: 401 });
         if (!hasPermission(user, 'members.edit')) return Response.json({ error: '權限不足' }, { status: 403 });
         const id = path.slice('/api/members/'.length);
-        const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
-        const member = members.find(item => item.id === id);
-        if (!member) return Response.json({ error: '社員不存在' }, { status: 404 });
         const body = await readJsonObject(request);
-        const fields = normalizeMemberInput({ ...member, trialUses: trialUsesIn(member, academicYearOf()), ...body }, null, false);
-        const studentId = fields.studentId;
-        if (studentId && members.some(item => item.id !== id && String(item.studentId || '').trim().toUpperCase() === studentId)) return Response.json({ error: '學號已存在' }, { status: 409 });
-        // An officer changing the free-class counter means "this year's count", so it is stamped with the current year.
-        const trialChanged = fields.trialUses !== trialUsesIn(member, academicYearOf());
-        if (trialChanged) fields.trialYear = academicYearOf();
-        Object.assign(member, fields, { updatedAt: new Date().toISOString() });
-        await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members));
+        const outcome = await updateRecords(env, 'members', members => {
+            const member = members.find(item => item.id === id);
+            if (!member) return { value: { error: Response.json({ error: '社員不存在' }, { status: 404 }) } };
+            const fields = normalizeMemberInput({ ...member, trialUses: trialUsesIn(member, academicYearOf()), ...body }, null, false);
+            const studentId = fields.studentId;
+            if (studentId && members.some(item => item.id !== id && String(item.studentId || '').trim().toUpperCase() === studentId)) return { value: { error: Response.json({ error: '學號已存在' }, { status: 409 }) } };
+            // An officer changing the free-class counter means "this year's count", so it is stamped with the current year.
+            const trialChanged = fields.trialUses !== trialUsesIn(member, academicYearOf());
+            if (trialChanged) fields.trialYear = academicYearOf();
+            Object.assign(member, fields, { updatedAt: new Date().toISOString() });
+            return { list: members, value: { member, trialChanged, fields } };
+        });
+        if (outcome.error) return outcome.error;
+        const { member, trialChanged, fields } = outcome;
         // Class check-ins count free classes in the class store; keep it in step with the officer's correction.
         if (trialChanged) await syncTrialLedger(env, member.id, academicYearOf(), fields.trialUses);
         return Response.json(memberView(member, await accountsByMemberId(env), await classAttendanceCounts(env)));
@@ -176,7 +189,7 @@ export async function handleMemberRequest(request, env) {
         if (method === 'GET') return Response.json(receipts.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)));
         const body = await readJsonObject(request);
         let memberId = typeof body.memberId === 'string' ? body.memberId : '';
-        const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
+        const members = await readRecords(env, 'members');
         let member = memberId ? members.find(item => item.id === memberId) : null;
         if (memberId && !member) return Response.json({ error: '社員不存在' }, { status: 404 });
         const payerName = String(body.payerName || '').trim() || member?.name || '';
@@ -198,10 +211,15 @@ export async function handleMemberRequest(request, env) {
         const record = { id: crypto.randomUUID(), memberId, payerName, studentId, amount, feeType, semester: semesterOf(date), date, receiver, receiptNumber, note, recordedBy: user.username, createdAt: new Date().toISOString() };
         receipts.push(record);
         await env.DRONE_DB.put(MEMBERSHIP_RECEIPTS_KEY, JSON.stringify(receipts));
-        if (member && applyFeeReceipt(member, feeType, date)) {
-            member.updatedAt = new Date().toISOString();
-            await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members));
-            record.memberStatus = membershipStatus(member);
+        if (member) {
+            // Applied to the newest copy of the roster, so a change saved meanwhile is kept.
+            const status = await updateRecords(env, 'members', latest => {
+                const current = latest.find(item => item.id === member.id);
+                if (!current || !applyFeeReceipt(current, feeType, date)) return { value: null };
+                current.updatedAt = new Date().toISOString();
+                return { list: latest, value: membershipStatus(current) };
+            });
+            if (status) record.memberStatus = status;
         }
         return Response.json(record, { status: 201 });
     }
@@ -222,9 +240,9 @@ export async function handleMemberRequest(request, env) {
         if (!user) return Response.json({ error: '未授權' }, { status: 401 });
         if (!hasPermission(user, 'members.edit')) return Response.json({ error: '權限不足' }, { status: 403 });
         const id = path.slice('/api/members/'.length);
-        const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
-        if (!members.some(member => member.id === id)) return Response.json({ error: '社員不存在' }, { status: 404 });
-        await env.DRONE_DB.put(MEMBERS_KEY, JSON.stringify(members.filter(member => member.id !== id)));
+        const removed = await updateRecords(env, 'members', members => (members.some(member => member.id === id)
+            ? { list: members.filter(member => member.id !== id), value: true } : { value: false }));
+        if (!removed) return Response.json({ error: '社員不存在' }, { status: 404 });
         // Release any login account bound to the removed roster entry.
         for (const account of (await listUsers(env)).filter(item => item.memberId === id)) {
             delete account.memberId;

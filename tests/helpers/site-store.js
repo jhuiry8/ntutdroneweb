@@ -1,3 +1,4 @@
+import { createRecordStore } from './org-store.js';
 import { SiteStore } from '../../src/site-store.js';
 
 // In-memory SiteStore Durable Object whose transactions run one at a time, like the real runtime.
@@ -33,5 +34,7 @@ export function createMockSiteStore(kv) {
 // Adds a SiteStore binding backed by the env's own mock KV.
 export function withSiteStore(env) {
     env.SITE_STORE = createMockSiteStore(env.DRONE_DB);
+    // The roster and ledger go through the RecordStore Durable Object, as in production.
+    if (!env.RECORD_STORE && !env.NO_RECORD_STORE) env.RECORD_STORE = createRecordStore();
     return env;
 }

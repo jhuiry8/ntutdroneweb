@@ -8,7 +8,7 @@ import { membershipStatus } from './membership.js';
 import { sanitizeContent, escapeHtml } from './html.js';
 import { aiProvider } from './forms.js';
 import { draftMeetingNotice, draftMinutes } from './ai.js';
-import { MEMBERS_KEY } from './kv-keys.js';
+import { readRecords } from './record-store.js';
 import { MeetingError, MEETING_TYPES, AGENDA_KINDS, THRESHOLDS, MEETING_STATUSES, meetingView, canSeeMeeting, minutesFacts, publicMeetingView, findMemberByIdentity } from './meetings.js';
 
 
@@ -29,9 +29,7 @@ export async function meetingStore(env, path, payload) {
 }
 
 async function roster(env) {
-    const raw = await env.DRONE_DB.get(MEMBERS_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
+    return readRecords(env, 'members');
 }
 
 function attendeeFor(member) {

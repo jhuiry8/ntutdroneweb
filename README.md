@@ -126,6 +126,16 @@
 * **結果寫回**：表決結束後，報告自動變成「委員會審核通過」（附會議與時間）或「退回」（附結果與議案紀錄中的意見）；退回後總務修正帳目、送審新版本。審核通過的決算可一鍵加入下一次社員大會議程的「報告事項」（章程第十一條第二款），只放摘要，完整內容仍受權限保護。
 * 報告存放在 KV（`finance:reports` 索引與 `finance:report:<id>`），每日備份已包含。
 
+### 1-0-2. 社員名冊與收支帳目（RecordStore）
+
+社員名冊與收支帳目存在 `RECORD_STORE` Durable Object（`src/record-store.js`），不再整包存在 KV。
+
+* **為什麼**：以前兩份資料各是 KV 裡的一整包（`members:list`、`finance:transactions`），每次修改都整包讀出再寫回。KV 不保證立即同步，也沒有「比對後才寫入」，兩位幹部同時存檔時，後存的會蓋掉先存的。現在每次寫入都帶著讀取時的版本號，有人搶先存過就自動重讀、重做一次修改，兩邊的修改都會保留。
+* **舊資料搬移**：自動進行。部署後第一次讀取時，把 KV 裡的舊名冊和舊帳目複製進 RecordStore，不用手動操作。
+* **KV 副本**：每次成功寫入後，也會把整份清單寫回原本的 KV 鍵（盡力而為），所以每日備份的 KV 部分與「退回上一版程式」時仍看得到最新資料。備份也會另外匯出 RecordStore 本身。
+* **注意**：若退回舊版程式後又在舊版修改了名冊或帳目，再部署新版時 RecordStore 不會讀到那些修改（它只在第一次讀取時從 KV 搬移）。
+* **部署**：`wrangler.toml` 新增 `RECORD_STORE` binding 與 migration `v13`（`new_sqlite_classes = ["RecordStore"]`）。`v10`、`v11` 仍保留給問卷與社課報名分支。
+
 ### 1-1. 手機版行動支援（PWA 純網頁加入主畫面 & 原生 Android APK）
 * **🍎 蘋果 iOS (iPhone / iPad)**：支援 **PWA 純網頁加入主畫面**。使用 Safari 開啟社團網站後，點擊下方「分享」圖示 ➔ 「加入主畫面」，即可像原生 App 一樣以獨立全螢幕開啟，自動隱藏網址列，享有 iPhone Safari 安全邊界適配（動態島／瀏海／底部 Home Bar）、Service Worker 離線快取與智慧安裝導引。
 * **🤖 安卓 Android**：
@@ -266,7 +276,7 @@
 3. **訪客**：名冊找不到時可用訪客身分簽到，並可勾選「同時加入非正式社員」（建立名冊資料，這堂算第 1 次免費體驗）。名冊已有該學號但姓名不符時不會建立重複資料。
 4. **幹部補簽／刪除／匯出**：出席名單可手動補簽社員或訪客、刪除、匯出 CSV（姓名開頭為 `=`、`+`、`-`、`@` 時會加 `'` 防止試算表公式注入）。刪除簽到或刪除場次會把已扣的免費次數退回。
 5. **社員資料**：社員管理列表與「系統設定 → 我的社員資料」顯示社課出席次數（累計／本學年）與本學年剩餘免費體驗次數。名冊的 `trialUses` 現在搭配 `trialYear`（學年）使用；沒有 `trialYear` 的舊資料視為建立當年的次數，幹部在名冊手動修改次數時會標記為本學年。
-* 部署：新增 `CLASS_STORE` Durable Object（`wrangler.toml` 的 migration `v7`）。出席紀錄存在 DO，名冊的 `trialUses` 仍在 KV `members:list`（讀改寫範圍只限該欄位）。
+* 部署：新增 `CLASS_STORE` Durable Object（`wrangler.toml` 的 migration `v7`）。出席紀錄存在 DO，名冊的 `trialUses` 存在社員名冊（見下方「社員名冊與收支帳目（RecordStore）」）。
 
 ### 3-4. 社團通訊與外部推播（Durable Object MessageStore）
 後台與桌面版提供專屬「社團通訊 / 訊息中心」（`/api/messages/*`、`/api/announcements/*`），所有訊息資料由 Cloudflare Workers **`MESSAGE_STORE` Durable Object**（原生 SQLite 儲存架構，`wrangler.toml` migration `v5`）集中管理，支援多端同步、未讀狀態追蹤與安全防護：

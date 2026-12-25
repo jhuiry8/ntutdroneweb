@@ -1,7 +1,8 @@
 // 學期財務報告 (預算書、決算書): built from the ledger, frozen into a snapshot when the 總務 submits it
 // for review, and voted on by the 法規監察委員會 in a meeting (章程第十一條第二款、第十二條).
 // This module holds the pure calculations and the KV storage; the HTTP routes are in finance-report-routes.js.
-import { FINANCE_REPORTS_KEY, FINANCE_REPORT_PREFIX, FINANCE_TRANSACTIONS_KEY, FINANCE_BUDGETS_KEY } from './kv-keys.js';
+import { FINANCE_REPORTS_KEY, FINANCE_REPORT_PREFIX, FINANCE_BUDGETS_KEY } from './kv-keys.js';
+import { readRecords } from './record-store.js';
 import { parseStoredList } from './validation.js';
 import { semesterOf, validSemester, previousSemester } from './membership.js';
 
@@ -78,7 +79,7 @@ export async function contentHash(snapshot) {
 
 export async function readLedger(env) {
     return {
-        transactions: parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY)),
+        transactions: await readRecords(env, 'transactions'),
         budgets: parseStoredList(await env.DRONE_DB.get(FINANCE_BUDGETS_KEY))
     };
 }
