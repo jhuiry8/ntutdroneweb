@@ -57,11 +57,10 @@
         '.ai-action { margin-top:10px; padding:10px 12px; border:1px dashed rgba(167,139,250,.5); border-radius:10px; }',
         '.ai-chip { padding:4px 12px !important; font-size:.82rem !important; }',
         '.ai-thinking { display:flex; align-items:center; gap:10px; }',
-        '.ai-orb { position:relative; flex:0 0 22px; width:22px; height:22px; border-radius:50%; background:conic-gradient(from 0deg, var(--color-cyan), var(--color-purple), var(--color-cyan)); animation:ai-orb-spin 1.6s linear infinite; }',
-        '.ai-orb::after { content:""; position:absolute; inset:5px; border-radius:50%; background:var(--bg-card, #131d29); animation:ai-orb-breathe 1.6s ease-in-out infinite; }',
-        '@keyframes ai-orb-spin { to { transform:rotate(360deg); } }',
-        '@keyframes ai-orb-breathe { 0%, 100% { transform:scale(1); } 50% { transform:scale(.55); } }',
-        '@media (prefers-reduced-motion: reduce) { .ai-orb, .ai-orb::after { animation:none; } }',
+        '.ai-orb { flex:0 0 22px; width:22px; height:22px; border-radius:50%; background:conic-gradient(from 0deg, var(--color-cyan), var(--color-purple), var(--color-cyan)); -webkit-mask:radial-gradient(farthest-side, transparent 52%, #000 56%); mask:radial-gradient(farthest-side, transparent 52%, #000 56%); animation:ai-orb-spin 1.6s linear infinite, ai-orb-breathe 1.6s ease-in-out infinite; }',
+        '@keyframes ai-orb-spin { to { rotate:360deg; } }',
+        '@keyframes ai-orb-breathe { 0%, 100% { scale:1; opacity:1; } 50% { scale:.8; opacity:.65; } }',
+        '@media (prefers-reduced-motion: reduce) { .ai-orb { animation:none; } }',
         '.ai-concern-high { color:#f87171; } .ai-concern-medium { color:#fbbf24; } .ai-concern-low { color:#93c5fd; }',
         '.ai-report { padding:14px 16px; border:1px solid var(--border-glass); border-radius:12px; margin-bottom:12px; white-space:pre-wrap; line-height:1.7; font-size:.92rem; }',
         '.ai-fab { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:999px !important; box-shadow:0 8px 24px rgba(0,0,0,.35); }',
@@ -119,7 +118,7 @@
         if (!history.length) { log.innerHTML = '<p class="ai-muted">可以問我社團的大小事，例如社費、設備、法規條文，或請我幫忙寫公告草稿。</p>'; return; }
         log.innerHTML = history.map(function (message, messageIndex) {
             if (message.role === 'user') return '<div class="ai-msg user">' + richText(message.content) + '</div>';
-            if (message.pending) return '<div class="ai-msg assistant ai-muted ai-thinking" role="status"><span class="ai-orb" aria-hidden="true"></span><span>思考中…</span></div>';
+            if (message.pending) return '<div class="ai-msg assistant ai-muted ai-thinking"><span class="ai-orb" aria-hidden="true"></span><span>思考中…</span></div>';
             return '<div class="ai-msg assistant" data-message="' + messageIndex + '">' + richText(message.content) +
                 (message.actions || []).map(actionHtml).join('') +
                 (message.tools && message.tools.length ? '<small>查詢了：' + esc(message.tools.map(function (name) { return toolLabels[name] || name; }).join('、')) + '</small>' : '') + '</div>';
