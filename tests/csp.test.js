@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
 import { parseDocument } from 'htmlparser2';
-import { CONTENT_SECURITY_POLICY } from '../src/worker.js';
+import { CONTENT_SECURITY_POLICY } from '../src/csp.js';
 import {
     renderAdminDashboard, renderLandingPage, renderLogin, renderBlogList, renderBlogPost,
     renderCustomPage, renderPublicLoanForm, renderOfficersPage
