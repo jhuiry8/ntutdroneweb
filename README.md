@@ -51,6 +51,20 @@ develop 每次更新，`.github/workflows/staging.yml` 會把它部署成 Cloudf
 * 對 develop 開的每個 PR 會在 GitHub 的機器上用 `wrangler dev` 啟動網站並填入同一份假資料，確認網站能啟動、假資料建得起來，不需要 Cloudflare 帳號。
 * 自己電腦也能跑：`npx wrangler dev` 啟動後，另開終端機執行 `STAGING_PASSWORD=至少八個字 node scripts/staging/seed.mjs --url http://localhost:8787 --local`。
 
+### 🖼️ 每個 PR 都要附測試截圖
+
+* **自動截圖**：`pr-screenshots.yml` 會在每個對 `develop`／`main` 開的 PR 上，用 `wrangler dev` 在 CI 本機啟動網站（只用本機的 KV、Durable Object 與 R2，**不連正式網站、不用任何金鑰**），以測試機同一份假資料（`scripts/staging/seed.mjs --local`）填好後，用 Playwright 拍下所有公開頁面與後台每個分頁，各有淺色／深色、電腦／手機四種畫面。PR 改到 `desktop/` 時，也會用 `desktop/tools/manual_checks/mock_server_ui.py` 拍下桌面版每個頁面與對話框。
+* 截圖會貼在 PR 的一則留言（每次 push 自動更新）；圖片放在本 repo 的 `ci-screenshots` 分支（每次覆寫成單一 commit，請勿合併），PR 關閉 30 天後移除；原圖也在該次執行的 Artifacts（保留 14 天）。
+* 任何頁面回應 5xx 或出現 JavaScript 錯誤時，`capture` 檢查會失敗。可在分支保護規則中把 `capture` 設為必要檢查。
+* **自動截圖拍不到的部分**（Android App、Windows 實機上的桌面版、需要真實外部服務的畫面，例如 Turnstile、Google 雲端硬碟、LINE／Discord 推播、AI 回覆）：請自行截圖，拖曳到 PR 說明的「測試截圖」區塊。PR 範本在 `.github/pull_request_template.md`。
+* 在自己電腦上跑（`npx wrangler dev --port 8787` 啟動後，另開終端機）：
+
+  ```bash
+  npx playwright install chromium
+  STAGING_PASSWORD=local-check-password node scripts/staging/seed.mjs --url http://127.0.0.1:8787 --local --keep-session /tmp/session
+  node tools/screenshots/capture.mjs http://127.0.0.1:8787 "$(cat /tmp/session)" shots
+  ```
+
 ## 🚀 完整部署教學 (完全免本地指令流程)
 
 本網站已經為您設定好自動化部署管線（CI/CD），您只需要完成以下簡單的雲端設定，即可啟用一鍵發佈功能！

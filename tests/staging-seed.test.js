@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fakeMembers, fakePosts, fakeEquipment, fakeTransactions, FAKE_BUDGETS, TEST_ACCOUNTS, seedStaging } from '../scripts/staging/seed-data.mjs';
+import { fakeMembers, fakePosts, fakePages, fakeEquipment, fakeTransactions, FAKE_BUDGETS, TEST_ACCOUNTS, seedStaging } from '../scripts/staging/seed-data.mjs';
 
 test('fake members use test-only 學號, phone numbers and e-mail addresses', () => {
     const members = fakeMembers();
@@ -17,6 +17,7 @@ test('fake members use test-only 學號, phone numbers and e-mail addresses', ()
 
 test('fake content is marked as test data', () => {
     for (const post of fakePosts()) assert.match(post.title, /測試|Test/);
+    for (const page of fakePages()) assert.match(page.title, /^【測試】/);
     for (const asset of fakeEquipment()) assert.match(asset.assetName, /^【測試】/);
     for (const entry of fakeTransactions(new Date('2026-12-25T00:00:00Z'))) assert.match(entry.item, /^【測試】/);
     const budgets = new Set(FAKE_BUDGETS.map(b => b.id));

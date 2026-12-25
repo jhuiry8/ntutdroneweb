@@ -49,6 +49,12 @@ export function fakePosts() {
     ];
 }
 
+export function fakePages() {
+    return [
+        { title: '【測試】關於社團', slug: 'test-about', lang: 'zh', content: '這是測試機的假頁面。\n\n| 項目 | 說明 |\n| --- | --- |\n| 社課 | 每週四晚上 |\n| 地點 | 測試教室 101 |' }
+    ];
+}
+
 export function fakeEquipment() {
     return [
         { assetName: '【測試】教學用小四軸 A', category: '無人機', serialNo: 'TEST-QUAD-001' },
@@ -151,6 +157,7 @@ export async function seedStaging({ request, password, today = new Date(), log =
 
     log('posts');
     for (const post of fakePosts()) await step(`post ${post.slug}`, () => ok('post', send('/api/posts', 'POST', post)));
+    for (const page of fakePages()) await step(`page ${page.slug}`, () => ok('page', send('/api/pages', 'POST', page)));
 
     log('equipment');
     for (const asset of fakeEquipment()) await step(`equipment ${asset.serialNo}`, () => ok('equipment', send('/api/equipment', 'POST', asset)));
