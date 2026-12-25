@@ -55,7 +55,7 @@
 [data-theme="light"] [style*="rgba(0,0,0,0.2)"] { background: rgba(15,23,42,.05) !important; border-color: rgba(15,23,42,.1) !important; }
 [data-theme="light"] [style*="color: #f87171"], [data-theme="light"] [style*="color:#f87171"] { color: #dc2626 !important; }
 [data-theme="light"] [style*="color:#34d399"], [data-theme="light"] .mt-pass { color: #059669 !important; }
-[data-theme="light"] [style*="color:#fbbf24"], [data-theme="light"] [style*="color: #fbbf24"] { color: #b45309 !important; }
+[data-theme="light"] [style*="color:#fbbf24"], [data-theme="light"] [style*="color: #fbbf24"] { color: #a16207 !important; } /* yellow-brown, so warnings don't look like the orange accent */
 [data-theme="light"] [style*="color:#93c5fd"], [data-theme="light"] [style*="color:#bfdbfe"] { color: #1d4ed8 !important; }
 [data-theme="light"] #notify-panel, [data-theme="light"] #notify-bell { background: rgba(255,255,255,.9); color: #0f172a; }
 [data-theme="light"] .notify-item small { color: #64748b; }
@@ -89,7 +89,8 @@
         #toast { background: var(--glass-bg-strong); border-color: var(--glass-border) !important; box-shadow: var(--glass-spec), var(--glass-shadow); border-radius: 20px; color: var(--text-primary); }
         #notify-bell { background: var(--glass-bg); border-color: var(--glass-border); box-shadow: var(--glass-spec); }
         #notify-panel { background: var(--glass-bg-strong); border-color: var(--glass-border); border-radius: 22px; box-shadow: var(--glass-spec), var(--glass-shadow); }
-        .ai-fab { background: rgba(194,65,12,.88) !important; border: 1px solid var(--glass-border) !important; box-shadow: var(--glass-spec), var(--glass-shadow) !important; }
+        .ai-fab { background: rgba(251,146,60,.92) !important; border: 1px solid var(--glass-border) !important; box-shadow: var(--glass-spec), var(--glass-shadow) !important; }
+        [data-theme="light"] .ai-fab { background: rgba(194,65,12,.95) !important; }
     }
     /* fallback where backdrop-filter is missing: opaque but still themed */
     @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -100,6 +101,7 @@
         .mobile-admin-bar, .sidebar, .mobile-tabbar, .panel, table.card-table tr, #toast { background: var(--bg-darker) !important; }
     }
     .mobile-tab.active { color: var(--color-cyan); }
+    [data-theme="light"] .mobile-tab.active { color: #9a3412; }
     [data-theme="light"] .install-hint { background: rgba(194,65,12,.92); }
 }
 @media (max-width: 768px) and (orientation: landscape) { :root { --tab-bar-h: 46px; } }
