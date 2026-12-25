@@ -266,21 +266,20 @@ table {
     text-align: left;
 }
 th, td {
-    padding: 16px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--border-glass);
 }
 th {
     color: var(--text-muted);
     font-weight: 600;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    font-size: 0.8rem;
+    letter-spacing: 0.02em;
 }
 td {
     font-size: 0.95rem;
 }
-tr:hover td {
-    background: rgba(255,255,255,0.04);
+tbody tr:hover td {
+    background: rgba(255,255,255,0.03);
 }
 
 /* Forms */
@@ -340,7 +339,7 @@ tr:hover td {
     border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 10px;
     overflow: hidden;
-    background: #0f172a;
+    background: var(--bg-deep);
     margin-top: 8px;
 }
 .md-toolbar {
@@ -349,8 +348,8 @@ tr:hover td {
     flex-wrap: wrap;
     gap: 4px;
     padding: 8px 12px;
-    background: #1e293b;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-glass);
 }
 .md-toolbar-group {
     display: flex;
@@ -408,7 +407,7 @@ tr:hover td {
     flex: 1;
     border: none !important;
     border-radius: 0 !important;
-    background: #0b0f19 !important;
+    background: var(--bg-deep) !important;
     padding: 16px !important;
     resize: vertical;
     font-family: 'Outfit', monospace;
@@ -419,8 +418,8 @@ tr:hover td {
 }
 .editor-preview-pane {
     flex: 1;
-    border-left: 1px solid rgba(255, 255, 255, 0.12);
-    background: #0f172a;
+    border-left: 1px solid var(--border-glass);
+    background: var(--bg-deep);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -456,12 +455,12 @@ tr:hover td {
 .preview-body p { margin-bottom: 12px; }
 .preview-body img { max-width: 100%; border-radius: 8px; margin: 12px 0; border: 1px solid rgba(255,255,255,0.1); }
 .preview-body blockquote {
-    border-left: 4px solid #3b82f6;
+    border-left: 4px solid var(--color-cyan);
     padding-left: 14px;
     color: #94a3b8;
     margin: 12px 0;
     font-style: italic;
-    background: rgba(59,130,246,0.05);
+    background: rgba(251,146,60,0.06);
     padding-top: 6px; padding-bottom: 6px;
 }
 .preview-body code {
@@ -469,10 +468,10 @@ tr:hover td {
     padding: 2px 6px;
     border-radius: 4px;
     font-family: monospace;
-    color: #38bdf8;
+    color: var(--color-cyan);
 }
 .preview-body pre {
-    background: #020617;
+    background: var(--bg-deep);
     padding: 14px;
     border-radius: 8px;
     overflow-x: auto;

@@ -44,17 +44,17 @@
 
     var style = document.createElement('style');
     style.textContent = [
-        '.ai-card { padding:16px 18px; border:1px solid rgba(167,139,250,.35); border-radius:12px; background:rgba(167,139,250,.06); margin-bottom:18px; }',
+        '.ai-card { padding:16px 18px; border:1px solid var(--border-glass); border-radius:12px; background:transparent; margin-bottom:18px; }',
         '.ai-card h2, .ai-card summary { font-size:1.02rem; font-weight:600; }',
         '.ai-card summary { cursor:pointer; }',
         '.ai-muted { color:var(--text-muted); font-size:.86rem; line-height:1.6; }',
         '.ai-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }',
         '.ai-chat-log { display:grid; gap:12px; max-height:60vh; overflow-y:auto; padding:4px; margin-bottom:12px; }',
         '.ai-msg { padding:12px 14px; border-radius:12px; line-height:1.7; max-width:92%; overflow-wrap:anywhere; }',
-        '.ai-msg.user { justify-self:end; background:rgba(56,189,248,.14); border:1px solid rgba(56,189,248,.3); }',
+        '.ai-msg.user { justify-self:end; background:rgba(251,146,60,.12); border:1px solid rgba(251,146,60,.3); }',
         '.ai-msg.assistant { justify-self:start; background:rgba(255,255,255,.04); border:1px solid var(--border-glass); }',
         '.ai-msg small { display:block; color:var(--text-muted); margin-top:6px; font-size:.78rem; }',
-        '.ai-action { margin-top:10px; padding:10px 12px; border:1px dashed rgba(167,139,250,.5); border-radius:10px; }',
+        '.ai-action { margin-top:10px; padding:10px 12px; border:1px dashed var(--border-glass); border-radius:10px; }',
         '.ai-chip { padding:4px 12px !important; font-size:.82rem !important; }',
         '.ai-thinking { display:flex; align-items:center; gap:10px; }',
         '.ai-orb { flex:0 0 22px; width:22px; height:22px; border-radius:50%; background:conic-gradient(from 0deg, var(--color-cyan), var(--color-purple), var(--color-cyan)); -webkit-mask:radial-gradient(farthest-side, transparent 52%, #000 56%); mask:radial-gradient(farthest-side, transparent 52%, #000 56%); animation:ai-orb-spin 1.6s linear infinite, ai-orb-breathe 1.6s ease-in-out infinite; }',
