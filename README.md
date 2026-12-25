@@ -132,7 +132,7 @@
 
 * **為什麼**：以前兩份資料各是 KV 裡的一整包（`members:list`、`finance:transactions`），每次修改都整包讀出再寫回。KV 不保證立即同步，也沒有「比對後才寫入」，兩位幹部同時存檔時，後存的會蓋掉先存的。現在每次寫入都帶著讀取時的版本號，有人搶先存過就自動重讀、重做一次修改，兩邊的修改都會保留。
 * **舊資料搬移**：自動進行。部署後第一次讀取時，把 KV 裡的舊名冊和舊帳目複製進 RecordStore，不用手動操作。
-* **KV 副本**：每次成功寫入後，也會把整份清單寫回原本的 KV 鍵（盡力而為），所以每日備份的 KV 部分與「退回上一版程式」時仍看得到最新資料。備份也會另外匯出 RecordStore 本身。
+* **KV 副本**：RecordStore 是唯一的正式資料。每次成功寫入後，也會把整份清單寫回原本的 KV 鍵，但只是盡力而為：兩次寫入可能先後顛倒，KV 也大約每秒只接受同一個鍵寫入一次，所以副本可能稍微落後。它的用途是「退回上一版程式」時有接近最新的資料；每日備份會直接匯出 RecordStore，不依賴這份副本。
 * **注意**：若退回舊版程式後又在舊版修改了名冊或帳目，再部署新版時 RecordStore 不會讀到那些修改（它只在第一次讀取時從 KV 搬移）。
 * **部署**：`wrangler.toml` 新增 `RECORD_STORE` binding 與 migration `v13`（`new_sqlite_classes = ["RecordStore"]`）。`v10`、`v11` 仍保留給問卷與社課報名分支。
 
@@ -247,7 +247,7 @@
 
 每天 03:00（台北時間）Cron 會把資料備份到獨立的 R2 bucket（binding `BACKUPS`），檔名為 `backups/YYYY-MM-DD.json`，只保留最近 30 份（可用變數 `BACKUP_KEEP` 調整），更早的自動刪除。同一天重跑會覆蓋當天檔案。每日排程在 `wrangler.toml` 的 `crons` 第二項（`0 19 * * *`，UTC），週報排程不受影響；`scheduled()` 依 `controller.cron` 分辨要跑哪一個，改動排程字串時請同步修改 `src/backup.js` 的 `BACKUP_CRON`。
 
-**備份內容**：KV 中 `src/kv-keys.js` 列出的資料、`user:*` 帳號、文章與頁面（`posts_list`、`post:*`、`pages_list`、`page:*`、`homepage_content`）、`admin_password_hash`、推播設定；行事曆訂閱權杖（`calendar:*`）；以及 EquipmentStore、FormStore、SiteStore、MeetingStore、MessageStore、FileStore（檔案庫中繼資料，檔案本身在 R2 檔案庫 bucket）、ClassStore、EventStore、FlightStore 九個 Durable Object 的完整儲存內容（各 DO 的內部匯出端點，外部無法呼叫）。**不含** `session:*` 登入狀態，以及 SiteStore 中幾分鐘就過期的驗證碼與登入次數計數。
+**備份內容**：KV 中 `src/kv-keys.js` 列出的資料、`user:*` 帳號、文章與頁面（`posts_list`、`post:*`、`pages_list`、`page:*`、`homepage_content`）、`admin_password_hash`、推播設定；行事曆訂閱權杖（`calendar:*`）；以及 EquipmentStore、FormStore、SiteStore、MeetingStore、MessageStore、FileStore（檔案庫中繼資料，檔案本身在 R2 檔案庫 bucket）、ClassStore、EventStore、FlightStore、OrgStore、RecordStore（社員名冊與收支帳目）十一個 Durable Object 的完整儲存內容（各 DO 的內部匯出端點，外部無法呼叫）。**不含** `session:*` 登入狀態，以及 SiteStore 中幾分鐘就過期的驗證碼與登入次數計數。
 
 **自動建立 bucket**：部署流程（`deploy.yml` 的「Ensure R2 buckets exist」）會檢查 `wrangler.toml` 裡的 R2 bucket，不存在就自動建立（預設私有）；若 API Token 沒有 R2 權限，會停在這一步並顯示清楚的錯誤訊息，而不是讓 `wrangler deploy` 失敗。
 
@@ -259,12 +259,12 @@
 
 **失敗通知**：排程備份失敗時會記錄失敗原因（`GET /api/backup/status` 可查），並且若已設定 `REPORT_WEBHOOK_URL`，會往同一個群組發送「網站自動備份失敗」。建議設定該變數，並偶爾看一下 `status`，不要等到要還原時才發現備份早已中斷。
 
-**Cloudflare 子請求上限**：KV 已用批次讀取（每 100 個 key 算 1 次），一次備份約需 `4 + ⌈key 數 ÷ 100⌉ + 9 + 3` 次子請求（KV 列表、KV 讀取、9 個 DO、R2 寫入與整理）。免費方案上限 50 次，約可支撐 3,000 個 KV key；帳號、文章、頁面特別多時請升級付費方案（上限 1,000 次）。
+**Cloudflare 子請求上限**：KV 已用批次讀取（每 100 個 key 算 1 次），一次備份約需 `4 + ⌈key 數 ÷ 100⌉ + 11 + 3` 次子請求（KV 列表、KV 讀取、11 個 DO、R2 寫入與整理）。免費方案上限 50 次，約可支撐 3,000 個 KV key；帳號、文章、頁面特別多時請升級付費方案（上限 1,000 次）。
 
 **手動還原步驟**（尚無自動還原功能）：
 1. 下載備份檔（`GET /api/backup/latest` 或 R2 控制台），確認 `format` 為 1。
 2. KV：`kv` 欄位是 `{ key: 原始字串值 }`，用 `wrangler kv key put --binding DRONE_DB "<key>" "<value>"` 逐筆寫回（或用 `wrangler kv bulk put` 轉成 `[{key,value}]` 的 JSON）。
-3. Durable Object：`durableObjects.<綁定名稱>` 是 `[key, value]` 陣列，值為結構化資料，需寫回對應 DO 的 storage（key 與值原樣 `storage.put`）。目前沒有匯入端點，需臨時在該 DO 加一個匯入方法、還原後再移除。還原 EquipmentStore 時別漏掉 `equipment:initialized`。
+3. Durable Object：`durableObjects.<綁定名稱>` 是 `[key, value]` 陣列，值為結構化資料，需寫回對應 DO 的 storage（key 與值原樣 `storage.put`）。目前沒有匯入端點，需臨時在該 DO 加一個匯入方法、還原後再移除。還原 EquipmentStore 時別漏掉 `equipment:initialized`。社員名冊與收支帳目以 RecordStore 的 `records:*` 為準（含 `records:members:meta` 等版本資料），要還原名冊或帳目時請寫回 RecordStore；只寫回 KV 的 `members:list`、`finance:transactions` 不會生效，因為 RecordStore 只在第一次讀取時從 KV 搬移。
 4. **一致性限制**：備份是依序讀取各 Durable Object 與 KV，不是同一時間點的快照。讀取的幾秒內若有人新增或刪除資料，KV 與 DO 之間可能對不上（例如某位社員剛被刪除，但他的會議紀錄還在）。還原後請檢查這類關聯；備份檔的 `createdAt` 是開始備份的時間。
 5. 還原後請所有人重新登入（`session:*` 不在備份內），並檢查帳號、設備、表單與會議資料。
 

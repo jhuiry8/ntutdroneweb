@@ -57,7 +57,7 @@ test('long lists are stored in pieces and shrink cleanly', async () => {
     const many = Array.from({ length: 450 }, (_, index) => ({ id: `m${index}`, name: `社員${index}` }));
     await updateRecords(env, 'members', () => ({ list: many }));
     assert.deepEqual(await readRecords(env, 'members'), many);
-    assert.equal([...records.values.keys()].filter(key => key.startsWith('records:members:chunk:')).length, 3);
+    assert.equal([...records.values.keys()].filter(key => key.startsWith('records:members:chunk:')).length, 5);
     await updateRecords(env, 'members', list => ({ list: list.slice(0, 10) }));
     assert.deepEqual(await readRecords(env, 'members'), many.slice(0, 10));
     assert.equal([...records.values.keys()].filter(key => key.startsWith('records:members:chunk:')).length, 1);
@@ -112,4 +112,53 @@ test('two officers editing different members at the same moment keep both edits'
     const saved = await readRecords(env, 'members');
     assert.equal(saved.find(item => item.id === 'm1').note, '會長改的');
     assert.equal(saved.find(item => item.id === 'm2').phone, '0912000000');
+});
+
+function officerEnv(initial = {}) {
+    const db = mockKv(initial);
+    for (const username of ['president', 'finance']) {
+        db.store.set(`user:${username}`, JSON.stringify({ username, role: username, active: true, version: 'v1' }));
+        db.store.set(`session:${username}`, JSON.stringify({ username, version: 'v1' }));
+    }
+    const env = withSiteStore({ DRONE_DB: db });
+    const send = (path, method, body, who = 'president') => worker.fetch(new Request(`https://example.com${path}`, {
+        method, headers: { Cookie: `session=${who}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }), env);
+    return { db, env, send };
+}
+
+// Makes every RecordStore write report "someone saved first".
+function alwaysConflict(env) {
+    const records = env.RECORD_STORE;
+    env.RECORD_STORE = {
+        idFromName: records.idFromName,
+        get: id => {
+            const stub = records.get(id);
+            return { fetch: (input, init) => (String(input).endsWith('/write') ? Promise.resolve(Response.json({ error: 'conflict' }, { status: 409 })) : stub.fetch(input, init)) };
+        }
+    };
+}
+
+test('a save that keeps losing to others answers 503 with a retry message', async () => {
+    const { env, send } = officerEnv();
+    alwaysConflict(env);
+    const response = await send('/api/members', 'POST', { name: '測試社員', studentId: 'T001' });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /稍後再試/);
+});
+
+test('a fee receipt updates the member in the record store, and is not kept when that update fails', async () => {
+    const roster = [{ id: 'm1', name: '王小明', studentId: 'B1', level: 'member', feeStatus: 'unpaid' }];
+    const { env, db, send } = officerEnv({ 'members:list': JSON.stringify(roster) });
+    const body = { memberId: 'm1', amount: 500, receiver: '總務', date: '2026-12-01' };
+    const saved = await send('/api/member-fee-receipts', 'POST', body);
+    assert.equal(saved.status, 201);
+    assert.notEqual((await readRecords(env, 'members'))[0].feeStatus, 'unpaid');
+    assert.equal(JSON.parse(db.store.get('members:fee-receipts')).length, 1);
+
+    const second = officerEnv({ 'members:list': JSON.stringify(roster) });
+    alwaysConflict(second.env);
+    const failed = await second.send('/api/member-fee-receipts', 'POST', body);
+    assert.equal(failed.status, 503);
+    assert.equal(second.db.store.get('members:fee-receipts') ?? null, null, 'no receipt is left behind to be duplicated by a retry');
 });

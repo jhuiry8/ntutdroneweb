@@ -209,8 +209,7 @@ export async function handleMemberRequest(request, env) {
             if (member) memberId = member.id;
         }
         const record = { id: crypto.randomUUID(), memberId, payerName, studentId, amount, feeType, semester: semesterOf(date), date, receiver, receiptNumber, note, recordedBy: user.username, createdAt: new Date().toISOString() };
-        receipts.push(record);
-        await env.DRONE_DB.put(MEMBERSHIP_RECEIPTS_KEY, JSON.stringify(receipts));
+        // The member's fee status is saved first: if that fails, no receipt is kept either, so retrying cannot record it twice.
         if (member) {
             // Applied to the newest copy of the roster, so a change saved meanwhile is kept.
             const status = await updateRecords(env, 'members', latest => {
@@ -221,6 +220,8 @@ export async function handleMemberRequest(request, env) {
             });
             if (status) record.memberStatus = status;
         }
+        receipts.push(record);
+        await env.DRONE_DB.put(MEMBERSHIP_RECEIPTS_KEY, JSON.stringify(receipts));
         return Response.json(record, { status: 201 });
     }
 

@@ -7,8 +7,10 @@
 // it only if nobody wrote in between, otherwise updateRecords() reads again and redoes the change.
 //
 // Migration: the first time a list is read, the Durable Object is filled from the old KV value.
-// After each successful write the list is also copied back to its old KV key (best effort), so the
-// daily backup's KV copy and a rollback to the previous code still see current data.
+// From then on the Durable Object is the only source of truth. After each successful write the
+// list is also copied back to its old KV key, best effort only: two writes can land out of order and
+// KV accepts about one write per second per key, so the copy can lag. It is there so that a rollback
+// to the previous code starts from recent data; the daily backup exports the Durable Object itself.
 // Without a RECORD_STORE binding (some unit tests) the old KV behaviour is used unchanged.
 import { isExportRequest, exportStorage } from './do-export.js';
 import { FINANCE_TRANSACTIONS_KEY, MEMBERS_KEY } from './kv-keys.js';
@@ -18,7 +20,7 @@ import { parseStoredList } from './validation.js';
 export const RECORD_LISTS = Object.freeze({ members: MEMBERS_KEY, transactions: FINANCE_TRANSACTIONS_KEY });
 export const RECORD_STORE_NAME = 'club-records';
 const MAX_ITEMS = 20000;
-const CHUNK_SIZE = 200;   // items per stored value, so no single value grows large
+const CHUNK_SIZE = 100;   // items per stored value, so no value nears the 2 MB limit even with long audit trails
 const MAX_ATTEMPTS = 6;
 
 export class RecordStoreBusyError extends Error {
@@ -47,6 +49,7 @@ async function readVersioned(env, stub, name) {
     let result = await call(stub, '/read', { name });
     if (result.status === 200 && result.body?.initialized === false) {
         const legacy = parseStoredList(await env.DRONE_DB.get(RECORD_LISTS[name]));
+        if (legacy.length > MAX_ITEMS) console.error(`Record list ${name} has ${legacy.length} entries in KV, over the ${MAX_ITEMS} limit; it cannot be migrated`);
         result = await call(stub, '/initialize', { name, list: legacy });
     }
     if (result.status !== 200 || !Array.isArray(result.body?.list)) {
@@ -113,7 +116,7 @@ async function saveList(storage, name, list, version, previous) {
     for (let index = 0; index < chunks; index++) await storage.put(chunkKey(name, index), list.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE));
     const stale = [];
     for (let index = chunks; index < (previous?.chunks || 0); index++) stale.push(chunkKey(name, index));
-    if (stale.length) await storage.delete(stale);
+    for (let index = 0; index < stale.length; index += 100) await storage.delete(stale.slice(index, index + 100)); // delete() takes at most 128 keys
     await storage.put(metaKey(name), { version, chunks, count: list.length, updatedAt: new Date().toISOString() });
 }
 
