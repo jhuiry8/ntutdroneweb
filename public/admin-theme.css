@@ -37,6 +37,8 @@
 [data-theme="light"] input::placeholder, [data-theme="light"] textarea::placeholder { color: #94a3b8; }
 [data-theme="light"] th { color: #334155; }
 [data-theme="light"] td, [data-theme="light"] th { border-color: rgba(15,23,42,.1); }
+[data-theme="light"] tbody tr:hover td { background: rgba(15,27,42,.03); }
+[data-theme="light"] .ai-msg.user { background: #fff1e6; border-color: #fbc9a3; }
 [data-theme="light"] .md-editor-container, [data-theme="light"] .editor-preview-pane, [data-theme="light"] .md-toolbar { background: #f8fafc; border-color: rgba(15,23,42,.15); }
 [data-theme="light"] .md-toolbar button { color: #334155; background: rgba(15,23,42,.06); border-color: rgba(15,23,42,.15); }
 [data-theme="light"] .editor-textarea { background: #ffffff !important; color: #0f172a; }
