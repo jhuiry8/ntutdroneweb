@@ -173,6 +173,11 @@ class MockApiHandler(BaseHTTPRequestHandler):
                     {"number": "第二條", "title": "宗旨", "content": "本社以推廣無人機科學技術、飛行運動與空拍攝影為宗旨。"}
                 ]}
             ],
+            "/api/events": {"events": [
+                {"id": "ev1", "title": "週末飛行日", "category": "flight", "categoryLabel": "飛行日",
+                 "startsAt": "2026-11-22T06:00:00Z", "endsAt": "2026-11-22T09:00:00Z", "location": "操場",
+                 "capacity": 20, "audience": "public", "audienceLabel": "公開", "registered": 5, "waitlisted": 0}
+            ]},
             "/api/desktop/version": {
                 "version": "1.2.0",
                 "url": "https://github.com/jhuiry8/ntutdroneweb/releases/download/desktop-v1.2.0/ClubDesk-Setup-1.2.0.exe",
@@ -187,7 +192,8 @@ class MockApiHandler(BaseHTTPRequestHandler):
             self.send_json(200, routes[path])
             return
 
-        # Fallback 404
+        # Fallback 404 (printed, so a page that needs a new mock route is easy to spot)
+        print(f"  !! mock server has no GET {path}", flush=True)
         self.send_json(404, {"error": f"Not found: {path}"})
 
     def send_json(self, status: int, data: dict | list, extra_headers: dict | None = None) -> None:
@@ -273,13 +279,37 @@ def run_tests():
     from clubdesk.pages.website import ContentEditor, TableDialog
     from clubdesk.updater import PublishDialog
 
-    screenshots_dir = os.path.join(DESKTOP_DIR, "screenshots")
+    screenshots_dir = os.environ.get("CLUBDESK_SCREENSHOT_DIR") or os.path.join(DESKTOP_DIR, "screenshots")
     os.makedirs(screenshots_dir, exist_ok=True)
 
     server, base_url = start_mock_server()
     print(f"[1/7] Mock server running at {base_url}")
 
+    # Keep this run's settings in a throwaway folder, and point the saved server at the mock
+    # before any dialog opens: LoginDialog fetches a CAPTCHA from the saved server (default:
+    # the real club website) as soon as it is created, and this script must never reach it.
+    import tempfile
+    from PySide6.QtCore import QSettings
+    QSettings.setDefaultFormat(QSettings.IniFormat)
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, tempfile.mkdtemp(prefix="clubdesk-ui-"))
     app = QApplication.instance() or QApplication(["ClubDeskTest"])
+    QSettings().setValue("server", base_url)
+
+    # A page that fails shows a modal message box, which would stop this script for good when
+    # nobody is there to press OK. Close any such box, and say which one it was.
+    from PySide6.QtWidgets import QMessageBox
+    closed_boxes = []
+
+    def close_message_boxes():
+        box = QApplication.activeModalWidget()
+        if isinstance(box, QMessageBox):
+            print(f"  !! closed message box: {box.windowTitle()} | {box.text()[:200]}", flush=True)
+            closed_boxes.append(box.windowTitle())
+            box.done(0)
+
+    closer = QTimer()
+    closer.timeout.connect(close_message_boxes)
+    closer.start(300)
     api = ApiClient(base_url)
     api.token = "mock-token-123"
 
@@ -297,7 +327,6 @@ def run_tests():
 
     print("[3/7] Booting MainWindow as President...", flush=True)
     from clubdesk import __version__
-    from PySide6.QtCore import QSettings
     QSettings().setValue("welcome/version", __version__)
 
     user = {"username": "admin", "role": "president", "name": "管理員"}
@@ -406,8 +435,11 @@ def run_tests():
     print(f"  -> Member view has {len(member_win.pages)} pages (restricted from {len(win.pages)}).", flush=True)
     member_win.close()
 
-    print("[7/7] All offscreen tests completed successfully!", flush=True)
     server.shutdown()
+    if closed_boxes:
+        print(f"[7/7] Done, but {len(closed_boxes)} message box(es) had to be closed (see !! lines above).", flush=True)
+        sys.exit(1)
+    print("[7/7] All offscreen tests completed successfully!", flush=True)
 
 
 if __name__ == "__main__":

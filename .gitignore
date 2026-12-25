@@ -6,3 +6,4 @@ desktop/screenshots/
 __pycache__/
 *.pyc
 wrangler-dev.log
+shots/
