@@ -104,6 +104,8 @@ for (const theme of THEMES) {
         // Back office, signed in as the seeded president session: every panel the page has.
         {
             const { context, page, errors } = await newPage(theme, device, true);
+            // PREVIEW ONLY (PR #75, not for merging): show the AI chat waiting for an answer, so the thinking orb from #70 is in the shot.
+            await page.addInitScript(() => sessionStorage.setItem('ntutDroneAiChat', JSON.stringify([{ role: 'user', content: '這學期還有誰沒繳社費？' }, { role: 'assistant', pending: true }])));
             const response = await page.goto(base + '/admin', { waitUntil: 'load' });
             await settle(page);
             const status = response.status();
