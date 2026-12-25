@@ -240,3 +240,13 @@ test('unsupported existing account hash gives a recovery message without overwri
     const loginAfterReset = await loginRequest(env, { username: 'imported', password: 'reset-password' });
     assert.equal(loginAfterReset.status, 302);
 });
+
+// The Workers runtime refuses to start when the entry module exports anything but the default
+// handler and classes (Durable Objects, entrypoints), so constants belong in other modules.
+test('the entry module exports only the handler and classes', async () => {
+    const entry = await import('../src/worker.js');
+    for (const [name, value] of Object.entries(entry)) {
+        if (name === 'default') continue;
+        assert.equal(typeof value, 'function', `src/worker.js exports ${name}, which is not a class; move it to another module`);
+    }
+});
