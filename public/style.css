@@ -1423,3 +1423,5 @@ footer {
    background in the templates; it follows the accent instead. */
 html body .cal-btn.on, html body .cal-day.today .num, html body .pl-steps li::before, html body .pl-btn.primary, html body .dl-btn { color: var(--color-on-primary); }
 .drawer-cta-btn[style*="background"] { background: var(--color-primary) !important; }
+/* The language switch reuses .cta-nav-btn with an inline transparent background; keep its text in the page colour. */
+.cta-nav-btn[style*="background:none"] { color: var(--text-primary) !important; }
