@@ -483,3 +483,12 @@ tbody tr:hover td {
 .preview-body table { width: 100%; border-collapse: collapse; margin: 16px 0; }
 .preview-body th, .preview-body td { border: 1px solid rgba(255,255,255,0.15); padding: 8px 12px; }
 .preview-body th { background: rgba(255,255,255,0.06); text-align: left; }
+
+/* Member roster: eleven columns don't fit beside the sidebar, so on wide screens the table keeps
+   readable column widths and scrolls sideways inside its box instead of stacking one character per line. */
+@media (min-width: 769px) {
+    #panel-members .table-container table { min-width: 1200px; }
+    #panel-members td:nth-child(2), #panel-members td:nth-child(3) { min-width: 9.5em; }
+    #panel-members td:nth-child(8) { min-width: 13em; }
+    #panel-members td:last-child { white-space: nowrap; }
+}
