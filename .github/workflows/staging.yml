@@ -1,0 +1,148 @@
+name: Staging site (測試機)
+
+# develop -> a Cloudflare Worker Preview named "develop", with fake data. See README「測試機」.
+#   push to develop          redeploys the Preview; seeds it the first time (when staging KV is empty)
+#   Run workflow, reset=true  deletes the Preview and the staging KV data, redeploys and seeds again
+# On pull requests into develop, the seed-check job starts the site locally with `wrangler dev`
+# (no Cloudflare account needed), fills it with the same fake data and takes screenshots.
+on:
+  push:
+    branches: [ develop ]
+  pull_request:
+    branches: [ develop ]
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: 'Delete all staging data and seed it again'
+        type: boolean
+        default: false
+
+concurrency:
+  group: staging-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'develop' }}
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+  WRANGLER_HIDE_BANNER: 'true'
+  STAGING_KV_TITLE: ntut-drone-web-staging
+
+jobs:
+  # Starts the Worker in the real runtime, seeds it and screenshots the main pages.
+  # Catches what unit tests and `wrangler deploy --dry-run` can't, such as a Worker that won't start.
+  seed-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Start the site locally
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler-dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:8787/ && exit 0
+            sleep 2
+          done
+          cat wrangler-dev.log
+          echo "::error::The Worker did not start. See wrangler-dev.log above."
+          exit 1
+      - name: Seed fake data
+        env:
+          STAGING_PASSWORD: local-check-password
+        run: node scripts/staging/seed.mjs --url http://127.0.0.1:8787 --local --keep-session .staging-session
+      - name: Install a browser for screenshots
+        run: |
+          mkdir -p /tmp/shots-tool && cd /tmp/shots-tool && npm init -y > /dev/null && npm i --no-audit --no-fund playwright@1
+          /tmp/shots-tool/node_modules/.bin/playwright install --with-deps chromium
+      - name: Take screenshots
+        run: NODE_PATH=/tmp/shots-tool/node_modules node scripts/staging/screenshots.mjs --url http://127.0.0.1:8787 --session-file .staging-session --out staging-screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-screenshots
+          path: |
+            staging-screenshots/
+            wrangler-dev.log
+          if-no-files-found: warn
+
+  deploy-preview:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    needs: seed-check
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+
+      - name: Check settings
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: |
+          if [ ${#STAGING_PASSWORD} -lt 8 ]; then
+            echo "::error::Add the GitHub secret STAGING_PASSWORD (at least 8 characters): the password of the staging test accounts. Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      # Creates the staging KV namespace the first time, so nobody has to make it by hand.
+      - name: Staging KV namespace
+        id: kv
+        env:
+          PRODUCTION_KV_ID: ${{ secrets.CLOUDFLARE_KV_ID }}
+        run: |
+          find_id() { npx wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=JSON.parse(s).find(x=>x.title===process.argv[1]);process.stdout.write(n?n.id:"")})' "$STAGING_KV_TITLE"; }
+          ID=$(find_id) || { echo "::error::Cannot list KV namespaces. Give CLOUDFLARE_API_TOKEN the 'Workers KV Storage: Edit' permission."; exit 1; }
+          if [ -z "$ID" ]; then
+            echo "Creating KV namespace $STAGING_KV_TITLE."
+            npx wrangler kv namespace create "$STAGING_KV_TITLE" > /dev/null
+            ID=$(find_id)
+          fi
+          if [ -z "$ID" ]; then echo "::error::Could not create KV namespace $STAGING_KV_TITLE."; exit 1; fi
+          if [ "$ID" = "$(echo "$PRODUCTION_KV_ID" | tr -d '[:space:]')" ]; then echo "::error::The staging KV namespace is the production one. Stopping."; exit 1; fi
+          sed -i "s/YOUR_STAGING_KV_NAMESPACE_ID/$ID/" wrangler.toml
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Staging R2 buckets
+        run: |
+          EXISTING=$(npx wrangler r2 bucket list) || { echo "::error::Cannot list R2 buckets. Give CLOUDFLARE_API_TOKEN the 'Workers R2 Storage: Edit' permission (see README 3-3-1)."; exit 1; }
+          for BUCKET in ntut-drone-files-staging ntut-drone-backups-staging; do
+            echo "$EXISTING" | grep -qE "^name:[[:space:]]+$BUCKET\$" || npx wrangler r2 bucket create "$BUCKET"
+          done
+
+      - name: Reset staging data
+        if: github.event_name == 'workflow_dispatch' && inputs.reset
+        env:
+          KV_ID: ${{ steps.kv.outputs.id }}
+        run: |
+          npx wrangler preview delete --name develop || echo "No Preview to delete."
+          npx wrangler kv key list --namespace-id "$KV_ID" --remote > keys.json
+          node -e 'const k=JSON.parse(require("fs").readFileSync("keys.json","utf8")).map(x=>x.name);require("fs").writeFileSync("delete.json",JSON.stringify(k));console.log(`Deleting ${k.length} keys.`)'
+          if [ "$(cat delete.json)" != "[]" ]; then npx wrangler kv bulk delete delete.json --namespace-id "$KV_ID" --remote --force; fi
+
+      - name: Deploy the Preview
+        id: preview
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+        run: |
+          npx wrangler preview --name develop --message "${GITHUB_SHA::7}"
+          URL=$(node -e 'const lines=require("fs").readFileSync(process.argv[1],"utf8").trim().split("\n").map(l=>JSON.parse(l));const p=lines.reverse().find(l=>l.type==="preview");process.stdout.write((p&&(p.preview_urls||[])[0])||(p&&(p.deployment_urls||[])[0])||"")' "$WRANGLER_OUTPUT_FILE_PATH")
+          if [ -z "$URL" ]; then echo "::error::wrangler preview did not report a URL."; exit 1; fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "### 測試機：$URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Seed fake data (first time or after a reset)
+        env:
+          KV_ID: ${{ steps.kv.outputs.id }}
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+          CLOUDFLARE_KV_ID: ${{ secrets.CLOUDFLARE_KV_ID }}
+        run: |
+          if npx wrangler kv key get staging:seeded --namespace-id "$KV_ID" --remote > /dev/null 2>&1; then
+            echo "Staging already has data; run this workflow with reset to start over."
+            exit 0
+          fi
+          node scripts/staging/seed.mjs --url "${{ steps.preview.outputs.url }}" --namespace-id "$KV_ID"
