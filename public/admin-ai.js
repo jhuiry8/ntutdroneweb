@@ -76,7 +76,7 @@
 
     var nav = document.querySelector('.sidebar-nav');
     if (nav) {
-        var group = el('<div class="nav-group"><p class="nav-group-label">AI 工具</p><button class="nav-item" type="button" onclick="showPanel(\'ai\')"><i data-lucide="sparkles"></i> AI 助理與週報</button></div>');
+        var group = el('<div class="nav-group"><p class="nav-group-label">AI 工具</p><button class="nav-item" type="button" data-on-click=\'["showPanel","ai"]\'><i data-lucide="sparkles"></i> AI 助理與週報</button></div>');
         group.querySelector('button').addEventListener('click', function () { loadReports(); });
         nav.insertBefore(group, nav.lastElementChild);
     }
@@ -324,7 +324,7 @@
 
     // ───────────── Member import ─────────────
 
-    var previewButton = document.querySelector('#panel-members button[onclick="previewMemberImport()"]');
+    var previewButton = document.querySelector('#panel-members button[data-on-click=\'["previewMemberImport"]\']');
     if (previewButton && can.members) {
         var memberAi = el('<button type="button" class="btn btn-secondary" title="欄位雜亂、格式不一的名單也能整理">✨ AI 整理雜亂名單</button>');
         previewButton.insertAdjacentElement('afterend', memberAi);

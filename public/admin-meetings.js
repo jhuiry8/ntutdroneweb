@@ -51,10 +51,10 @@
     ].join('\n');
     document.head.appendChild(style);
 
-    var regulationsButton = nav.querySelector('button[onclick*="regulations"]');
+    var regulationsButton = nav.querySelector('button[data-on-click*=\'"showPanel","regulations"\']');
     var navButton = document.createElement('button');
     navButton.className = 'nav-item'; navButton.type = 'button';
-    navButton.setAttribute('onclick', "showPanel('meetings')");
+    navButton.setAttribute('data-on-click', '["showPanel","meetings"]');
     navButton.innerHTML = '<i data-lucide="users-round"></i> 會議與社員大會';
     navButton.addEventListener('click', function () { load(); });
     if (regulationsButton) regulationsButton.insertAdjacentElement('afterend', navButton); else nav.firstElementChild.appendChild(navButton);

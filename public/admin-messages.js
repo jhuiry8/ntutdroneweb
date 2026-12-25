@@ -64,7 +64,7 @@
     group.innerHTML = '<p class="nav-group-label">社團通訊</p>';
     var navButton = document.createElement('button');
     navButton.className = 'nav-item'; navButton.type = 'button';
-    navButton.setAttribute('onclick', "showPanel('messages')");
+    navButton.setAttribute('data-on-click', '["showPanel","messages"]');
     navButton.innerHTML = '<i data-lucide="messages-square"></i> 訊息中心 <span id="msg-nav-badge"></span>';
     navButton.addEventListener('click', function () { open(state.tab); });
     group.appendChild(navButton);
