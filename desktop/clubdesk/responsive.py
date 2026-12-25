@@ -8,8 +8,10 @@ worst for the AI features (up to a minute).
 ResponsiveTransport wraps the real transport. Called on the UI thread, it sends the
 request on a worker thread and runs a local Qt event loop until the answer arrives,
 so the window keeps repainting, timers keep running and Windows sees the program as
-alive. User input (clicks, keys) is held back until the call returns, so nobody can
-start a second action halfway through the first; it is delivered afterwards, as before.
+alive. Mouse, keyboard, wheel and touch input is held back until the call returns and
+delivered afterwards, as before. Other events still run during the wait: timers and
+background() callbacks, tray-icon clicks, the single-instance socket and window-system
+close requests, so code they trigger can start while a call is still waiting.
 Called from any other thread (background()), it simply sends the request there.
 """
 
@@ -63,3 +65,10 @@ class ResponsiveTransport:
         if "error" in outcome:
             raise outcome["error"]
         return outcome["value"]
+
+
+def make_responsive(api):
+    """Wraps api.transport once, whichever way the client was made (login, auto login)."""
+    if not isinstance(api.transport, ResponsiveTransport):
+        api.transport = ResponsiveTransport(api.transport)
+    return api

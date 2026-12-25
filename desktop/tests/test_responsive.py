@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
     from clubdesk import qtcompat  # noqa: F401
     from clubdesk.api import ApiClient, ApiError, ConnectionFailed, Response
-    from clubdesk.responsive import ResponsiveTransport
+    from clubdesk.responsive import ResponsiveTransport, make_responsive
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 except ImportError as error:  # no Qt binding or its system libraries
@@ -88,6 +88,19 @@ class ResponsiveTransportTests(unittest.TestCase):
         outer = transport.send("GET", "http://x/outer", {}, None, 5)
         self.assertEqual(outer.status, 200)
         self.assertEqual(len(results), 1)
+
+    def test_make_responsive_wraps_auto_login_clients_once(self):
+        client = ApiClient("http://127.0.0.1:8787")  # what auto login builds
+        make_responsive(client)
+        self.assertIsInstance(client.transport, ResponsiveTransport)
+        wrapped = client.transport
+        make_responsive(client)
+        self.assertIs(client.transport, wrapped)
+
+    def test_main_window_wraps_its_client(self):
+        import inspect
+        from clubdesk import mainwindow
+        self.assertIn("make_responsive(api)", inspect.getsource(mainwindow.MainWindow.__init__))
 
 
 if __name__ == "__main__":
