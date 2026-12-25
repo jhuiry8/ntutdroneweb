@@ -1,4 +1,4 @@
-// Dashboard navigation and toast helpers, loaded in <head> so onclick handlers work early.
+// Dashboard navigation and toast helpers, loaded in <head> so data-on-click actions work early.
 function showToast(text, isError) {
     var toast = document.getElementById('toast');
     var toastText = document.getElementById('toast-text');
@@ -23,7 +23,9 @@ function showPanel(panelName) {
     var panel = document.getElementById('panel-' + panelName);
     if (panel) panel.classList.add('active');
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(function(btn) {
-        if (btn.getAttribute('onclick') && btn.getAttribute('onclick').indexOf(panelName) !== -1) {
+        // Nav buttons open their panel with data-on-click='["showPanel","<name>"]' (see actions.js).
+        var action = btn.getAttribute('data-on-click') || '';
+        if (action.indexOf('"showPanel","' + panelName + '"') !== -1) {
             btn.classList.add('active');
         }
     });

@@ -30,10 +30,10 @@
     ].join('\n');
     document.head.appendChild(style);
 
-    var meetingsButton = nav.querySelector('button[onclick*="meetings"]');
+    var meetingsButton = nav.querySelector('button[data-on-click*=\'"showPanel","meetings"\']');
     var navButton = document.createElement('button');
     navButton.className = 'nav-item'; navButton.type = 'button';
-    navButton.setAttribute('onclick', "showPanel('classes')");
+    navButton.setAttribute('data-on-click', '["showPanel","classes"]');
     navButton.innerHTML = '<i data-lucide="qr-code"></i> 社課簽到';
     navButton.addEventListener('click', function () { guard(load()); });
     if (meetingsButton) meetingsButton.insertAdjacentElement('afterend', navButton); else nav.firstElementChild.appendChild(navButton);

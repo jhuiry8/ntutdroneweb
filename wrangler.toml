@@ -50,6 +50,11 @@ class_name = "FlightStore"
 name = "ORG_STORE"
 class_name = "OrgStore"
 
+# Member roster and finance ledger (社員名冊、收支帳目). See src/record-store.js.
+[[durable_objects.bindings]]
+name = "RECORD_STORE"
+class_name = "RecordStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["EquipmentStore"]
@@ -92,6 +97,11 @@ new_sqlite_classes = ["FlightStore"]
 tag = "v12"
 new_sqlite_classes = ["OrgStore"]
 
+# Roster and ledger moved out of KV (records:* in RecordStore). v10 and v11 stay reserved, see above.
+[[migrations]]
+tag = "v13"
+new_sqlite_classes = ["RecordStore"]
+
 # File library (檔案庫): photos and documents are stored in this R2 bucket. See README「檔案庫」.
 [[r2_buckets]]
 binding = "FILES"
@@ -102,9 +112,71 @@ bucket_name = "your-r2-bucket-name" # Replaced from the CLOUDFLARE_R2_BUCKET Git
 binding = "BACKUPS"
 bucket_name = "ntut-drone-backups"
 
-# Weekly club report: every Monday 01:00 UTC (09:00 Taipei). See README「AI 功能」.
+# Weekly club report: every Monday 01:00 UTC (09:00 Taipei). Use MON, not 1: Cloudflare counts 1 as Sunday. See README「AI 功能」.
 [triggers]
 # Daily 19:00 UTC (03:00 Taipei): R2 backup (BACKUP_CRON in src/backup.js).
 # Daily 18:00 UTC (02:00 Taipei): overdue equipment loan reminder (LOAN_REMINDER_CRON in src/worker.js).
 # Daily 12:00 UTC (20:00 Taipei): day-before event reminders and certificate-expiry reminders (EVENT_REMINDER_CRON in src/event-routes.js).
-crons = ["0 1 * * 1", "0 19 * * *", "0 18 * * *", "0 12 * * *"]
+crons = ["0 1 * * MON", "0 19 * * *", "0 18 * * *", "0 12 * * *"]
+
+# ---------------------------------------------------------------------------
+# Staging site (測試機): a Worker Preview of develop, deployed by .github/workflows/staging.yml.
+# Previews inherit nothing from the settings above, so every binding is listed again here.
+# Durable Objects get their own empty storage per Preview automatically; KV and R2 point at
+# staging-only resources, so the staging site never touches the live site's data.
+# Cron triggers never run on Previews (no weekly report, reminders or backups from staging),
+# and no production secret is copied to it (no AI keys, webhooks, LINE/Discord or Turnstile).
+[previews.vars]
+ENVIRONMENT = "staging"
+
+[[previews.kv_namespaces]]
+binding = "DRONE_DB"
+id = "YOUR_STAGING_KV_NAMESPACE_ID" # Filled in by staging.yml (namespace ntut-drone-web-staging)
+
+[[previews.r2_buckets]]
+binding = "FILES"
+bucket_name = "ntut-drone-files-staging"
+
+[[previews.r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "ntut-drone-backups-staging"
+
+[[previews.durable_objects.bindings]]
+name = "EQUIPMENT_STORE"
+class_name = "EquipmentStore"
+
+[[previews.durable_objects.bindings]]
+name = "FORM_STORE"
+class_name = "FormStore"
+
+[[previews.durable_objects.bindings]]
+name = "SITE_STORE"
+class_name = "SiteStore"
+
+[[previews.durable_objects.bindings]]
+name = "MEETING_STORE"
+class_name = "MeetingStore"
+
+[[previews.durable_objects.bindings]]
+name = "MESSAGE_STORE"
+class_name = "MessageStore"
+
+[[previews.durable_objects.bindings]]
+name = "FILE_STORE"
+class_name = "FileStore"
+
+[[previews.durable_objects.bindings]]
+name = "CLASS_STORE"
+class_name = "ClassStore"
+
+[[previews.durable_objects.bindings]]
+name = "EVENT_STORE"
+class_name = "EventStore"
+
+[[previews.durable_objects.bindings]]
+name = "FLIGHT_STORE"
+class_name = "FlightStore"
+
+[[previews.durable_objects.bindings]]
+name = "ORG_STORE"
+class_name = "OrgStore"

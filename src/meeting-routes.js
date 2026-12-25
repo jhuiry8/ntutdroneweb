@@ -8,7 +8,7 @@ import { membershipStatus } from './membership.js';
 import { sanitizeContent, escapeHtml } from './html.js';
 import { aiProvider } from './forms.js';
 import { draftMeetingNotice, draftMinutes } from './ai.js';
-import { MEMBERS_KEY } from './kv-keys.js';
+import { readRecords } from './record-store.js';
 import { MeetingError, MEETING_TYPES, AGENDA_KINDS, THRESHOLDS, MEETING_STATUSES, meetingView, canSeeMeeting, minutesFacts, publicMeetingView, findMemberByIdentity } from './meetings.js';
 
 
@@ -29,9 +29,7 @@ export async function meetingStore(env, path, payload) {
 }
 
 async function roster(env) {
-    const raw = await env.DRONE_DB.get(MEMBERS_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
+    return readRecords(env, 'members');
 }
 
 function attendeeFor(member) {
@@ -63,9 +61,9 @@ function minutesPage(meeting) {
     return `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(meeting.title)} 會議紀錄</title>
 <style>@page { size: A4; margin: 18mm; } body { font-family: "Noto Serif TC", "PMingLiU", serif; color: #111; background: #fff; line-height: 1.8; max-width: 760px; margin: 24px auto; padding: 0 16px; }
 h1 { font-size: 20pt; text-align: center; } h2 { font-size: 14pt; margin-top: 18px; } table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #333; padding: 4px 8px; }
-.stamp { text-align: right; color: #555; font-size: 10pt; } .sign { display: flex; justify-content: space-around; margin-top: 48px; } @media print { .no-print { display: none; } }</style></head>
+.stamp { text-align: right; color: #555; font-size: 10pt; } .sign { display: flex; justify-content: space-around; margin-top: 48px; } @media print { .no-print { display: none; } }</style><script src="/actions.js" defer></script></head>
 <body><p class="stamp">${stamp}</p>${body}<div class="sign"><span>主席簽名：＿＿＿＿＿＿</span><span>紀錄簽名：＿＿＿＿＿＿</span></div>
-<p class="no-print" style="text-align:center; margin-top:24px;"><button onclick="window.print()">列印／另存 PDF</button></p></body></html>`;
+<p class="no-print" style="text-align:center; margin-top:24px;"><button data-on-click='["printPage"]'>列印／另存 PDF</button></p></body></html>`;
 }
 
 // Failed 學號＋姓名 or code attempts per IP per meeting; successful check-ins are not counted,

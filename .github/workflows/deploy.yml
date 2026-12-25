@@ -1,12 +1,24 @@
 name: Deploy NTUT Drone Website to Cloudflare Workers
 
+# The website only goes live after the unit tests and the bundle check pass:
+# the deploy job waits for the test job, and a failed test stops the deploy.
 on:
   push:
     branches:
       - main
 
+# Two quick merges deploy one after the other, never at the same time or out of order.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/test.yml
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     name: Deploy
     steps:

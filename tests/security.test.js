@@ -18,6 +18,14 @@ function elements(html) {
     return result;
 }
 
+// Runs public/actions.js in a bare page context, so tests can fire data-on-* actions.
+function pageActions() {
+    const page = { console, document: { addEventListener() {} } };
+    page.window = page;
+    vm.runInNewContext(readFileSync(new URL('../public/actions.js', import.meta.url), 'utf8'), page);
+    return page;
+}
+
 function fixture() {
     const store = new Map();
     const reads = [];
@@ -72,10 +80,11 @@ test('cadre content cannot inject scripts or handlers into a president dashboard
     assert.equal(buttons.length, 4);
     for (const button of buttons) {
         assert.equal(button.attribs['data-slug'], slug);
+        assert.equal(button.attribs.onclick, undefined);
         const calls = [];
-        const context = { button: { dataset: { slug } } };
-        for (const action of ['editPost', 'deletePost', 'editPage', 'deletePage']) context[action] = value => calls.push(value);
-        vm.runInNewContext(`(function(){${button.attribs.onclick}}).call(button)`, context);
+        const page = pageActions();
+        for (const action of ['editPost', 'deletePost', 'editPage', 'deletePage']) page[action] = value => calls.push(value);
+        page.ClubActions.run(button.attribs['data-on-click'], { dataset: { slug } }, null);
         assert.deepEqual(calls, [slug]);
     }
     assert.equal(JSON.parse(store.get('user:cadre')).role, 'cadre');

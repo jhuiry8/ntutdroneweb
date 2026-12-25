@@ -9,7 +9,7 @@ import { sessionUser, listUsers } from './session.js';
 import { fileStoreRequest } from './file-store.js';
 import { isImageType, visibleLevels } from './files.js';
 import { isRealPresident, missingPermissions, positionPermissions } from './org-access.js';
-import { MEMBERS_KEY } from './kv-keys.js';
+import { readRecords } from './record-store.js';
 import { renderOfficersPage } from './templates.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -242,7 +242,7 @@ async function activeAccount(env, username) {
 async function fieldDefaults(env, user) {
     if (!user.memberId) return {};
     try {
-        const members = JSON.parse((await env.DRONE_DB.get(MEMBERS_KEY)) || '[]');
+        const members = await readRecords(env, 'members');
         const member = members.find(item => item.id === user.memberId);
         return member ? { name: member.name || '', studentId: member.studentId || '', email: member.email || '', phone: member.phone || '' } : {};
     } catch { return {}; }
@@ -253,7 +253,7 @@ async function rosterRows(env, org, year) {
     const roster = (await org('roster', { year })).body;
     const accounts = new Map((await listUsers(env)).map(item => [item.username, item]));
     const memberNames = new Map();
-    try { for (const member of JSON.parse((await env.DRONE_DB.get(MEMBERS_KEY)) || '[]')) memberNames.set(member.id, member.name); } catch { /* no roster yet */ }
+    try { for (const member of await readRecords(env, 'members')) memberNames.set(member.id, member.name); } catch (error) { console.error('Roster read failed', error?.message || String(error)); }
     return roster.assignments.map(item => ({
         ...item, positionName: catalog[item.position]?.name || item.position, yearLabel: `${item.year} 學年`,
         displayName: memberNames.get(accounts.get(item.username)?.memberId) || item.username

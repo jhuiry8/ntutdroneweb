@@ -51,7 +51,7 @@
         '.msg-item .tools button { background:none; border:0; color:var(--text-muted); cursor:pointer; font-size:.78rem; }',
         '.msg-item .tools button + button { margin-left:6px; } .msg-item a, .msg-ann a { color:var(--color-cyan); text-decoration:underline; }',
         '.msg-compose { display:flex; gap:8px; padding:10px; border-top:1px solid var(--border-glass); } .msg-compose textarea { flex:1; resize:vertical; min-height:44px; }',
-        '.msg-ann { padding:14px 16px; border:1px solid var(--border-glass); border-radius:12px; margin-bottom:12px; } .msg-ann.unread { border-color:#60a5fa; }',
+        '.msg-ann { padding:14px 16px; border:1px solid var(--border-glass); border-radius:12px; margin-bottom:12px; } .msg-ann.unread { border-color:var(--color-cyan); }',
         '.msg-ann .body { white-space:pre-wrap; line-height:1.7; margin-top:6px; }',
         '.msg-muted { color:var(--text-muted); font-size:.86rem; }',
         '@media (max-width: 760px) { .msg-layout { grid-template-columns:1fr; } }'
@@ -64,7 +64,7 @@
     group.innerHTML = '<p class="nav-group-label">社團通訊</p>';
     var navButton = document.createElement('button');
     navButton.className = 'nav-item'; navButton.type = 'button';
-    navButton.setAttribute('onclick', "showPanel('messages')");
+    navButton.setAttribute('data-on-click', '["showPanel","messages"]');
     navButton.innerHTML = '<i data-lucide="messages-square"></i> 訊息中心 <span id="msg-nav-badge"></span>';
     navButton.addEventListener('click', function () { open(state.tab); });
     group.appendChild(navButton);

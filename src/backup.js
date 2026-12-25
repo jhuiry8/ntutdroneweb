@@ -7,6 +7,7 @@ import { sessionUser } from './session.js';
 import { taipeiToday } from './forms.js';
 import { EXPORT_PATH } from './do-export.js';
 import { PUSH_SETTINGS_KEY } from './messages.js';
+import { listKvKeys } from './kv-list.js';
 
 export const BACKUP_PREFIX = 'backups/';
 export const BACKUP_KEEP = 30;
@@ -34,23 +35,13 @@ export const DURABLE_OBJECTS = [
     ['EVENT_STORE', 'club-events'],
     ['FLIGHT_STORE', 'club-flights'],
     // 職位、權限設定與幹部名冊（含幹部個人資料）
-    ['ORG_STORE', 'club-org']
+    ['ORG_STORE', 'club-org'],
+    // 社員名冊與收支帳目（src/record-store.js）
+    ['RECORD_STORE', 'club-records']
 ];
 
 export const backupKey = date => `${BACKUP_PREFIX}${date}.json`;
 const BACKUP_KEY_PATTERN = /^backups\/\d{4}-\d{2}-\d{2}\.json$/;
-
-async function listKvKeys(kv, prefix) {
-    const names = [];
-    let cursor;
-    for (;;) {
-        const page = await kv.list(cursor ? { prefix, cursor } : { prefix });
-        names.push(...page.keys.map(key => key.name));
-        if (page.list_complete !== false || !page.cursor) break;
-        cursor = page.cursor;
-    }
-    return names;
-}
 
 async function readKvValues(kv, names) {
     const values = new Map();

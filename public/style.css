@@ -2,14 +2,17 @@
 
 /* --- Design Tokens (GOV.UK & University Authority Style) --- */
 :root {
-    --bg-page: #0b0f19;
-    --bg-section: #0f172a;
-    --bg-card: #1e293b;
-    --bg-card-hover: #334155;
+    --bg-page: #0b121b;
+    --bg-section: #0e1823;
+    --bg-card: #131d29;
+    --bg-card-hover: #1b2838;
     
-    --color-primary: #3b82f6; /* Modern Electric Sapphire */
-    --color-primary-hover: #60a5fa;
-    --color-primary-light: rgba(59, 130, 246, 0.15);
+    /* 夜航橘 (Night & Signal): navy surfaces, signal-orange accent */
+    --color-primary: #fb923c;
+    --color-primary-hover: #fdaa6b;
+    --color-primary-light: rgba(251, 146, 60, 0.14);
+    --color-on-primary: #1a0e05;
+    --color-hero: #0e1823;
     
     --color-navy: #f8fafc;
     --color-slate: #f1f5f9;
@@ -39,9 +42,11 @@
     --bg-card: #ffffff;
     --bg-card-hover: #e2e8f0;
     
-    --color-primary: #2563eb;
-    --color-primary-hover: #1d4ed8;
-    --color-primary-light: rgba(37, 99, 235, 0.1);
+    --color-primary: #c2410c;
+    --color-primary-hover: #9a3412;
+    --color-primary-light: rgba(194, 65, 12, 0.1);
+    --color-on-primary: #ffffff;
+    --color-hero: #0f1b2a;
     
     --color-navy: #0f172a;
     --color-slate: #1e293b;
@@ -195,7 +200,7 @@ img {
     width: 40px;
     height: 40px;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
     border-radius: 4px;
     display: flex;
     align-items: center;
@@ -268,19 +273,18 @@ img {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
     font-size: 0.85rem;
     font-weight: 700;
     text-decoration: none !important;
     transition: var(--transition-fast);
 }
 .social-icon-btn:hover {
-    background: #3b82f6;
-    color: #ffffff !important;
-    border-color: #60a5fa;
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+    background: var(--color-primary);
+    color: var(--color-on-primary) !important;
+    border-color: var(--color-primary);
 }
 .social-icon-btn svg + .fallback-text {
     display: none;
@@ -292,7 +296,7 @@ img {
     font-weight: 700;
     font-size: 0.95rem;
     background: var(--color-primary);
-    color: #fff !important;
+    color: var(--color-on-primary) !important;
     text-decoration: none !important;
     border: 2px solid transparent;
     display: inline-flex;
@@ -306,15 +310,10 @@ img {
 
 /* --- GOV.UK / Tech Style Hero Section --- */
 .hero-section {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0b0f19 100%);
+    background: var(--color-hero);
     color: #ffffff;
     padding: 70px 0 80px 0;
     border-bottom: 1px solid var(--border-color);
-    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
-}
-[data-theme="light"] .hero-section {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1e293b 100%);
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.15);
 }
 
 .hero-container {
@@ -385,7 +384,7 @@ img {
 
 .hero-search-btn {
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
     border: none;
     padding: 0 32px;
     font-size: 1.1rem;
@@ -451,7 +450,7 @@ img {
 }
 .popular-item:hover .popular-icon {
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
 }
 
 .popular-text {
@@ -594,7 +593,7 @@ img {
 
 .btn-primary {
     background-color: var(--color-primary);
-    color: #fff !important;
+    color: var(--color-on-primary) !important;
 }
 .btn-primary:hover {
     background-color: var(--color-primary-hover);
@@ -749,7 +748,7 @@ footer {
     margin-top: 8px;
 }
 .cta-section {
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    background: var(--color-hero);
     color: #fff;
     padding: 60px 24px;
     text-align: center;
@@ -868,7 +867,7 @@ footer {
     border-radius: 4px;
     font-weight: 700;
     background: var(--color-primary);
-    color: #fff !important;
+    color: var(--color-on-primary) !important;
     margin-top: 10px;
 }
 
@@ -1132,7 +1131,7 @@ footer {
 }
 .app-card:hover {
     transform: translateY(-4px);
-    border-color: #3b82f6;
+    border-color: var(--color-primary);
 }
 .app-card-badge {
     position: absolute;
@@ -1142,21 +1141,20 @@ footer {
     font-weight: 700;
     padding: 4px 12px;
     border-radius: 20px;
-    background: rgba(59, 130, 246, 0.15);
-    color: #60a5fa;
-    border: 1px solid rgba(59, 130, 246, 0.3);
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    border: 1px solid var(--color-primary);
 }
 .app-icon-circle {
     width: 56px;
     height: 56px;
     border-radius: 14px;
-    background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+    background: #c2410c;
     color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
     margin-bottom: 20px;
-    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.35);
 }
 .app-card h3 {
     font-size: 1.35rem;
@@ -1190,7 +1188,7 @@ footer {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: #3b82f6;
+    background: #c2410c;
     color: #ffffff;
     font-size: 0.75rem;
     font-weight: 800;
@@ -1244,7 +1242,7 @@ footer {
     height: 20px;
 }
 .mobile-nav-item.active, .mobile-nav-item:hover, .mobile-nav-item:active {
-    color: #3b82f6;
+    color: var(--color-primary);
 }
 
 /* ─── PWA Smart Floating Banner ─── */
@@ -1255,10 +1253,10 @@ footer {
     right: 16px;
     max-width: 480px;
     margin: 0 auto;
-    background: rgba(30, 41, 59, 0.95);
+    background: rgba(19, 29, 41, 0.95);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(59, 130, 246, 0.4);
+    border: 1px solid rgba(251, 146, 60, 0.4);
     border-radius: 14px;
     padding: 12px 16px;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
@@ -1311,7 +1309,7 @@ footer {
     flex-shrink: 0;
 }
 .banner-btn.install {
-    background: #2563eb;
+    background: #c2410c;
     color: #ffffff;
     border: none;
     border-radius: 8px;
@@ -1346,7 +1344,7 @@ footer {
     padding: 16px;
 }
 .pwa-modal-card {
-    background: #0f172a;
+    background: #0e1823;
     border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 18px;
     max-width: 500px;
@@ -1374,7 +1372,7 @@ footer {
     padding: 4px;
 }
 .modal-platform-box {
-    background: #1e293b;
+    background: #131d29;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 12px;
     padding: 16px;
@@ -1400,12 +1398,12 @@ footer {
 }
 .modal-tip {
     font-size: 0.8rem;
-    color: #93c5fd;
-    background: rgba(59, 130, 246, 0.12);
+    color: #fdba74;
+    background: rgba(251, 146, 60, 0.12);
     padding: 8px 12px;
     border-radius: 8px;
     margin-top: 12px;
-    border: 1px solid rgba(59, 130, 246, 0.2);
+    border: 1px solid rgba(251, 146, 60, 0.25);
 }
 
 /* ─── Media Query for Mobile Bottom Nav padding ─── */
@@ -1418,3 +1416,12 @@ footer {
     }
 }
 
+
+/* Page templates (calendar, equipment loan, app download) fill some controls with
+   --color-primary and set white text in their own <style>. In dark mode the bright orange needs
+   dark text, so these win on specificity. The drawer's e-mail button carries an inline blue
+   background in the templates; it follows the accent instead. */
+html body .cal-btn.on, html body .cal-day.today .num, html body .pl-steps li::before, html body .pl-btn.primary, html body .dl-btn { color: var(--color-on-primary); }
+.drawer-cta-btn[style*="background"] { background: var(--color-primary) !important; }
+/* The language switch reuses .cta-nav-btn with an inline transparent background; keep its text in the page colour. */
+.cta-nav-btn[style*="background:none"] { color: var(--text-primary) !important; }

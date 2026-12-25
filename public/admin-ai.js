@@ -44,18 +44,23 @@
 
     var style = document.createElement('style');
     style.textContent = [
-        '.ai-card { padding:16px 18px; border:1px solid rgba(167,139,250,.35); border-radius:12px; background:rgba(167,139,250,.06); margin-bottom:18px; }',
+        '.ai-card { padding:16px 18px; border:1px solid var(--border-glass); border-radius:12px; background:transparent; margin-bottom:18px; }',
         '.ai-card h2, .ai-card summary { font-size:1.02rem; font-weight:600; }',
         '.ai-card summary { cursor:pointer; }',
         '.ai-muted { color:var(--text-muted); font-size:.86rem; line-height:1.6; }',
         '.ai-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }',
         '.ai-chat-log { display:grid; gap:12px; max-height:60vh; overflow-y:auto; padding:4px; margin-bottom:12px; }',
         '.ai-msg { padding:12px 14px; border-radius:12px; line-height:1.7; max-width:92%; overflow-wrap:anywhere; }',
-        '.ai-msg.user { justify-self:end; background:rgba(56,189,248,.14); border:1px solid rgba(56,189,248,.3); }',
+        '.ai-msg.user { justify-self:end; background:rgba(251,146,60,.12); border:1px solid rgba(251,146,60,.3); }',
         '.ai-msg.assistant { justify-self:start; background:rgba(255,255,255,.04); border:1px solid var(--border-glass); }',
         '.ai-msg small { display:block; color:var(--text-muted); margin-top:6px; font-size:.78rem; }',
-        '.ai-action { margin-top:10px; padding:10px 12px; border:1px dashed rgba(167,139,250,.5); border-radius:10px; }',
+        '.ai-action { margin-top:10px; padding:10px 12px; border:1px dashed var(--border-glass); border-radius:10px; }',
         '.ai-chip { padding:4px 12px !important; font-size:.82rem !important; }',
+        '.ai-thinking { display:flex; align-items:center; gap:10px; }',
+        '.ai-orb { flex:0 0 22px; width:22px; height:22px; border-radius:50%; background:conic-gradient(from 0deg, var(--color-cyan), var(--color-purple), var(--color-cyan)); -webkit-mask:radial-gradient(farthest-side, transparent 52%, #000 56%); mask:radial-gradient(farthest-side, transparent 52%, #000 56%); animation:ai-orb-spin 1.6s linear infinite, ai-orb-breathe 1.6s ease-in-out infinite; }',
+        '@keyframes ai-orb-spin { to { rotate:360deg; } }',
+        '@keyframes ai-orb-breathe { 0%, 100% { scale:1; opacity:1; } 50% { scale:.8; opacity:.65; } }',
+        '@media (prefers-reduced-motion: reduce) { .ai-orb { animation:none; } }',
         '.ai-concern-high { color:#f87171; } .ai-concern-medium { color:#fbbf24; } .ai-concern-low { color:#93c5fd; }',
         '.ai-report { padding:14px 16px; border:1px solid var(--border-glass); border-radius:12px; margin-bottom:12px; white-space:pre-wrap; line-height:1.7; font-size:.92rem; }',
         '.ai-fab { position:fixed; right:20px; bottom:20px; z-index:50; border-radius:999px !important; box-shadow:0 8px 24px rgba(0,0,0,.35); }',
@@ -76,7 +81,7 @@
 
     var nav = document.querySelector('.sidebar-nav');
     if (nav) {
-        var group = el('<div class="nav-group"><p class="nav-group-label">AI 工具</p><button class="nav-item" type="button" onclick="showPanel(\'ai\')"><i data-lucide="sparkles"></i> AI 助理與週報</button></div>');
+        var group = el('<div class="nav-group"><p class="nav-group-label">AI 工具</p><button class="nav-item" type="button" data-on-click=\'["showPanel","ai"]\'><i data-lucide="sparkles"></i> AI 助理與週報</button></div>');
         group.querySelector('button').addEventListener('click', function () { loadReports(); });
         nav.insertBefore(group, nav.lastElementChild);
     }
@@ -113,7 +118,7 @@
         if (!history.length) { log.innerHTML = '<p class="ai-muted">可以問我社團的大小事，例如社費、設備、法規條文，或請我幫忙寫公告草稿。</p>'; return; }
         log.innerHTML = history.map(function (message, messageIndex) {
             if (message.role === 'user') return '<div class="ai-msg user">' + richText(message.content) + '</div>';
-            if (message.pending) return '<div class="ai-msg assistant ai-muted">思考中…</div>';
+            if (message.pending) return '<div class="ai-msg assistant ai-muted ai-thinking"><span class="ai-orb" aria-hidden="true"></span><span>思考中…</span></div>';
             return '<div class="ai-msg assistant" data-message="' + messageIndex + '">' + richText(message.content) +
                 (message.actions || []).map(actionHtml).join('') +
                 (message.tools && message.tools.length ? '<small>查詢了：' + esc(message.tools.map(function (name) { return toolLabels[name] || name; }).join('、')) + '</small>' : '') + '</div>';
@@ -324,7 +329,7 @@
 
     // ───────────── Member import ─────────────
 
-    var previewButton = document.querySelector('#panel-members button[onclick="previewMemberImport()"]');
+    var previewButton = document.querySelector('#panel-members button[data-on-click=\'["previewMemberImport"]\']');
     if (previewButton && can.members) {
         var memberAi = el('<button type="button" class="btn btn-secondary" title="欄位雜亂、格式不一的名單也能整理">✨ AI 整理雜亂名單</button>');
         previewButton.insertAdjacentElement('afterend', memberAi);

@@ -4,7 +4,8 @@ import { readJsonObject } from './request.js';
 import { sessionUser } from './session.js';
 import { ValidationError, financeAmount, financeText, financeDate, importedDate, importAmount, parseStoredList } from './validation.js';
 import { suggestBudgets } from './finance-match.js';
-import { FINANCE_BUDGETS_KEY, FINANCE_TRANSACTIONS_KEY } from './kv-keys.js';
+import { FINANCE_BUDGETS_KEY } from './kv-keys.js';
+import { readRecords, updateRecords } from './record-store.js';
 
 // Everyone who touched an entry: whoever entered, reviewed or categorised it.
 export const handledBy = (transaction, username) => [transaction.createdBy, transaction.reviewedBy, transaction.budgetSetBy].includes(username);
@@ -33,7 +34,7 @@ export async function handleFinanceRequest(request, env) {
         const user = await sessionUser(request, env);
         if (!user) return Response.json({ error: '未授權' }, { status: 401 });
         if (!hasAnyPermission(user, FINANCE_VIEW)) return Response.json({ error: '權限不足' }, { status: 403 });
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
+        const transactions = await readRecords(env, 'transactions');
         const budgets = parseStoredList(await env.DRONE_DB.get(FINANCE_BUDGETS_KEY));
         const approved = transactions.filter(item => item.status === 'approved');
         const spentByCategory = Object.fromEntries(budgets.map(item => [item.id, 0]));
@@ -67,9 +68,7 @@ export async function handleFinanceRequest(request, env) {
             ...(receiptId(body.receiptFileId) ? { receiptFileId: receiptId(body.receiptFileId) } : {}),
             createdBy: user.username, createdAt: new Date().toISOString(), source: 'manual'
         };
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
-        transactions.push(transaction);
-        await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify(transactions));
+        await updateRecords(env, 'transactions', transactions => ({ list: [...transactions, transaction] }));
         return Response.json(transaction, { status: 201 });
     }
 
@@ -81,16 +80,17 @@ export async function handleFinanceRequest(request, env) {
         const body = await readJsonObject(request);
         const status = body.status === 'approved' || body.status === 'rejected' ? body.status : null;
         if (!status) return Response.json({ error: '審核結果無效' }, { status: 400 });
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
-        const transaction = transactions.find(item => item.id === id);
-        if (!transaction) return Response.json({ error: '帳目不存在' }, { status: 404 });
-        if (transaction.status !== 'pending') return Response.json({ error: '此帳目已完成審核' }, { status: 409 });
-        transaction.status = status;
-        transaction.reviewedBy = user.username;
-        transaction.reviewedAt = new Date().toISOString();
-        transaction.reviewNote = status === 'rejected' ? financeText(body.note, '退回原因', 200) : '';
-        await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify(transactions));
-        return Response.json(transaction);
+        const reviewNote = status === 'rejected' ? financeText(body.note, '退回原因', 200) : '';
+        return updateRecords(env, 'transactions', transactions => {
+            const transaction = transactions.find(item => item.id === id);
+            if (!transaction) return { value: Response.json({ error: '帳目不存在' }, { status: 404 }) };
+            if (transaction.status !== 'pending') return { value: Response.json({ error: '此帳目已完成審核' }, { status: 409 }) };
+            transaction.status = status;
+            transaction.reviewedBy = user.username;
+            transaction.reviewedAt = new Date().toISOString();
+            transaction.reviewNote = reviewNote;
+            return { list: transactions, value: Response.json(transaction) };
+        });
     }
 
     // The receipt (收據) of an entry is a file in the file library; reports link to it.
@@ -101,12 +101,12 @@ export async function handleFinanceRequest(request, env) {
         const body = await readJsonObject(request);
         const fileId = receiptId(body.receiptFileId);
         if (body.receiptFileId && !fileId) return Response.json({ error: '收據檔案編號無效' }, { status: 400 });
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
-        const transaction = transactions.find(item => item.id === path.split('/')[4]);
-        if (!transaction) return Response.json({ error: '帳目不存在' }, { status: 404 });
-        if (fileId) transaction.receiptFileId = fileId; else delete transaction.receiptFileId;
-        await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify(transactions));
-        return Response.json(transaction);
+        return updateRecords(env, 'transactions', transactions => {
+            const transaction = transactions.find(item => item.id === path.split('/')[4]);
+            if (!transaction) return { value: Response.json({ error: '帳目不存在' }, { status: 404 }) };
+            if (fileId) transaction.receiptFileId = fileId; else delete transaction.receiptFileId;
+            return { list: transactions, value: Response.json(transaction) };
+        });
     }
 
     // 審核紀錄 (法規監察委員會, 章程第十二條): the committee signs off or leaves an opinion on a ledger entry. It never
@@ -122,15 +122,15 @@ export async function handleFinanceRequest(request, env) {
         const note = String(body.note ?? '').trim();
         if (note.length > 300) return Response.json({ error: '意見不可超過 300 字' }, { status: 400 });
         if (verdict === 'opinion' && !note) return Response.json({ error: '請填寫審核意見' }, { status: 400 });
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
-        const transaction = transactions.find(item => item.id === id);
-        if (!transaction) return Response.json({ error: '帳目不存在' }, { status: 404 });
-        if (handledBy(transaction, user.username)) return Response.json({ error: '利益迴避：不能審核自己經手的帳目（章程第十二條第四款）' }, { status: 403 });
-        transaction.audits = Array.isArray(transaction.audits) ? transaction.audits : [];
-        if (transaction.audits.length >= 20) return Response.json({ error: '每筆帳目最多 20 筆審核紀錄' }, { status: 409 });
-        transaction.audits.push({ id: crypto.randomUUID(), by: user.username, at: new Date().toISOString(), verdict, note });
-        await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify(transactions));
-        return Response.json(transaction, { status: 201 });
+        return updateRecords(env, 'transactions', transactions => {
+            const transaction = transactions.find(item => item.id === id);
+            if (!transaction) return { value: Response.json({ error: '帳目不存在' }, { status: 404 }) };
+            if (handledBy(transaction, user.username)) return { value: Response.json({ error: '利益迴避：不能審核自己經手的帳目（章程第十二條第四款）' }, { status: 403 }) };
+            transaction.audits = Array.isArray(transaction.audits) ? transaction.audits : [];
+            if (transaction.audits.length >= 20) return { value: Response.json({ error: '每筆帳目最多 20 筆審核紀錄' }, { status: 409 }) };
+            transaction.audits.push({ id: crypto.randomUUID(), by: user.username, at: new Date().toISOString(), verdict, note });
+            return { list: transactions, value: Response.json(transaction, { status: 201 }) };
+        });
     }
 
     if (path.startsWith('/api/finance/transactions/') && method === 'DELETE') {
@@ -139,12 +139,12 @@ export async function handleFinanceRequest(request, env) {
         if (!hasPermission(user, 'finance.edit')) return Response.json({ error: '權限不足' }, { status: 403 });
         const id = path.slice('/api/finance/transactions/'.length);
         if (!id || id.includes('/')) return Response.json({ error: '帳目編號無效' }, { status: 400 });
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
-        const transaction = transactions.find(item => item.id === id);
-        if (!transaction) return Response.json({ error: '帳目不存在' }, { status: 404 });
-        if (transaction.status !== 'rejected') return Response.json({ error: '只有已退回帳目可以刪除' }, { status: 409 });
-        await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify(transactions.filter(item => item.id !== id)));
-        return Response.json({ success: true });
+        return updateRecords(env, 'transactions', transactions => {
+            const transaction = transactions.find(item => item.id === id);
+            if (!transaction) return { value: Response.json({ error: '帳目不存在' }, { status: 404 }) };
+            if (transaction.status !== 'rejected') return { value: Response.json({ error: '只有已退回帳目可以刪除' }, { status: 409 }) };
+            return { list: transactions.filter(item => item.id !== id), value: Response.json({ success: true }) };
+        });
     }
 
     if (path === '/api/finance/budgets' && ['GET', 'PUT'].includes(method)) {
@@ -173,22 +173,22 @@ export async function handleFinanceRequest(request, env) {
         if (!user) return Response.json({ error: '未授權' }, { status: 401 });
         if (!hasPermission(user, 'finance.edit')) return Response.json({ error: '權限不足' }, { status: 403 });
         const body = await readJsonObject(request);
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
         const budgets = parseStoredList(await env.DRONE_DB.get(FINANCE_BUDGETS_KEY));
-        const suggestions = suggestBudgets(transactions, budgets);
-        const unmatched = transactions.filter(item => item.kind === 'expense' && item.status !== 'rejected' && !budgets.some(b => b.id === item.budgetId)).length - suggestions.length;
-        if (body.apply !== true) return Response.json({ suggestions, unmatched });
-        const allowed = Array.isArray(body.ids) ? new Set(body.ids) : null;
-        const now = new Date().toISOString();
-        let applied = 0;
-        for (const suggestion of suggestions) {
-            if (allowed && !allowed.has(suggestion.id)) continue;
-            const transaction = transactions.find(item => item.id === suggestion.id);
-            transaction.budgetId = suggestion.budgetId; transaction.budgetSetBy = user.username; transaction.budgetSetAt = now;
-            applied++;
-        }
-        if (applied) await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify(transactions));
-        return Response.json({ applied, unmatched });
+        return updateRecords(env, 'transactions', transactions => {
+            const suggestions = suggestBudgets(transactions, budgets);
+            const unmatched = transactions.filter(item => item.kind === 'expense' && item.status !== 'rejected' && !budgets.some(b => b.id === item.budgetId)).length - suggestions.length;
+            if (body.apply !== true) return { value: Response.json({ suggestions, unmatched }) };
+            const allowed = Array.isArray(body.ids) ? new Set(body.ids) : null;
+            const now = new Date().toISOString();
+            let applied = 0;
+            for (const suggestion of suggestions) {
+                if (allowed && !allowed.has(suggestion.id)) continue;
+                const transaction = transactions.find(item => item.id === suggestion.id);
+                transaction.budgetId = suggestion.budgetId; transaction.budgetSetBy = user.username; transaction.budgetSetAt = now;
+                applied++;
+            }
+            return { list: applied ? transactions : undefined, value: Response.json({ applied, unmatched }) };
+        });
     }
 
     if (path === '/api/finance/import' && method === 'POST') {
@@ -211,8 +211,7 @@ export async function handleFinanceRequest(request, env) {
             previousCash = cashBalance; previousPostal = postalBalance;
             return { id: crypto.randomUUID(), date, item, kind: income ? 'income' : expense ? 'expense' : 'transfer', amount: income || expense || Math.abs(cashDelta) || Math.abs(postalDelta), income, expense, cashDelta, postalDelta, budgetId: '', status: 'pending', createdBy: user.username, createdAt: new Date().toISOString(), source: 'legacy-spreadsheet' };
         });
-        const transactions = parseStoredList(await env.DRONE_DB.get(FINANCE_TRANSACTIONS_KEY));
-        await env.DRONE_DB.put(FINANCE_TRANSACTIONS_KEY, JSON.stringify([...transactions, ...imported]));
+        await updateRecords(env, 'transactions', transactions => ({ list: [...transactions, ...imported] }));
         return Response.json({ imported: imported.length, transactions: imported }, { status: 201 });
     }
 

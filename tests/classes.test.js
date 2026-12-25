@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import worker, { ClassStore, FormStore, MeetingStore, EquipmentStore } from '../src/worker.js';
 import { academicYearOf, trialYearOf, trialUsesIn, applyTrialDelta, trialSummary, classCsv, applyClassOp, newClass, ClassError } from '../src/classes.js';
 import { withSiteStore } from './helpers/site-store.js';
+import { createRecordStore } from './helpers/org-store.js';
 
 function durableObject(Class) {
     const values = new Map();
@@ -45,7 +46,18 @@ function fixture({ members: initial = roster(), failMemberWrites = false } = {})
         store.set(`session:${username}`, JSON.stringify({ username, version: 'v1' }));
     }
     store.set('members:list', JSON.stringify(initial));
-    const env = withSiteStore({ DRONE_DB: db, FORM_STORE: durableObject(FormStore), MEETING_STORE: durableObject(MeetingStore), EQUIPMENT_STORE: durableObject(EquipmentStore), CLASS_STORE: durableObject(ClassStore) });
+    // The roster lives in the RecordStore; failRosterWrites() makes its writes fail, as if storage were down.
+    const records = createRecordStore();
+    let rosterWritesFail = failMemberWrites;
+    const failRosterWrites = (on = true) => { rosterWritesFail = on; };
+    const RECORD_STORE = {
+        idFromName: records.idFromName,
+        get: id => {
+            const stub = records.get(id);
+            return { fetch: (input, init) => (rosterWritesFail && String(input).endsWith('/write') ? Promise.resolve(Response.json({ error: 'storage down' }, { status: 500 })) : stub.fetch(input, init)) };
+        }
+    };
+    const env = withSiteStore({ DRONE_DB: db, FORM_STORE: durableObject(FormStore), MEETING_STORE: durableObject(MeetingStore), EQUIPMENT_STORE: durableObject(EquipmentStore), CLASS_STORE: durableObject(ClassStore), RECORD_STORE });
     const send = (path, { who, method = 'GET', body, cookie, ip } = {}) => worker.fetch(new Request(`https://example.com${path}`, {
         method,
         headers: { ...(ip ? { 'CF-Connecting-IP': ip } : {}), ...(who || cookie ? { Cookie: [who && `session=${who}`, cookie].filter(Boolean).join('; ') } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
@@ -72,7 +84,7 @@ function fixture({ members: initial = roster(), failMemberWrites = false } = {})
         return withToken;
     }
     const detail = async id => (await (await admin(`/api/classes/${id}`)).json());
-    return { send, admin, store, env, members, member, phone, openClass, detail };
+    return { send, admin, store, env, members, member, phone, openClass, detail, failRosterWrites };
 }
 
 test('academic year follows 學年 (August to July)', () => {
@@ -385,18 +397,17 @@ test('an officer waiving free classes by hand is respected by the next check-in'
 });
 
 test('deleting a class still succeeds when the roster refund cannot be written, and says so', async () => {
-    const { openClass, phone, admin, env, member } = fixture();
+    const { openClass, phone, admin, member, failRosterWrites } = fixture();
     const created = await openClass();
     await phone()(created, { studentId: 'T001', name: '體驗一' });
     assert.equal(member('t1').trialUses, 1);
-    const put = env.DRONE_DB.put;
-    env.DRONE_DB.put = async (key, value) => { if (key === 'members:list') throw new Error('KV down'); return put(key, value); };
+    failRosterWrites(true);
     const response = await admin(`/api/classes/${created.id}`, 'DELETE');
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.deepEqual(body.refundFailed, ['t1']);
     assert.match(body.warning, /手動調整/);
-    env.DRONE_DB.put = put;
+    failRosterWrites(false);
     // The class store's own count was refunded, so the next class is free again even though the roster lags.
     const next = await openClass({ topic: '下一堂' });
     assert.equal((await phone()(next, { studentId: 'T001', name: '體驗一' })).body.me.remaining, 1);
