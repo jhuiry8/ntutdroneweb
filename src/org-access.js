@@ -1,5 +1,6 @@
 // Helpers shared by the account and organisation routes: who is a real president, what an actor may hand out,
 // and how many presidents remain. Kept apart from the routes so both can use them without importing each other.
+import { readRecords } from './record-store.js';
 import { orgStoreRequest } from './org-store.js';
 import { listUsers } from './session.js';
 import { LEGACY_ROLE_POSITION, LEGACY_ROLE_PERMISSIONS, permissionsFromRole, positionCatalog, hasPermission, PRESIDENT_ONLY_PERMISSIONS } from './permissions.js';
@@ -44,7 +45,7 @@ export async function currentCommittee(env) {
     const { body } = await orgStoreRequest(env, 'position-holders', { positions: ['committee', 'committee_chair', 'treasurer'] });
     const accounts = new Map((await listUsers(env)).filter(item => item.active !== false).map(item => [item.username, item]));
     let members = [];
-    try { members = JSON.parse((await env.DRONE_DB.get('members:list')) || '[]'); } catch { /* no roster yet */ }
+    try { members = await readRecords(env, 'members'); } catch (error) { console.error('Roster read failed', error?.message || String(error)); }
     const names = new Map(members.map(item => [item.id, item.name]));
     return body.holders.filter(holder => accounts.has(holder.username) && holder.positions.some(id => id === 'committee' || id === 'committee_chair')).map(holder => {
         const account = accounts.get(holder.username);

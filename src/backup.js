@@ -35,7 +35,9 @@ export const DURABLE_OBJECTS = [
     ['EVENT_STORE', 'club-events'],
     ['FLIGHT_STORE', 'club-flights'],
     // 職位、權限設定與幹部名冊（含幹部個人資料）
-    ['ORG_STORE', 'club-org']
+    ['ORG_STORE', 'club-org'],
+    // 社員名冊與收支帳目（src/record-store.js）
+    ['RECORD_STORE', 'club-records']
 ];
 
 export const backupKey = date => `${BACKUP_PREFIX}${date}.json`;

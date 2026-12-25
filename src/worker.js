@@ -13,9 +13,10 @@ import { FileError } from './files.js';
 import { EventError } from './events.js';
 import { FlightError } from './flight-store.js';
 import { PayloadTooLargeError, readJsonLimited } from './request.js';
-import { ValidationError, parseStoredList } from './validation.js';
+import { ValidationError } from './validation.js';
 import { takeAttempt, giveBackAttempt, sessionUser, listUsers } from './session.js';
-import { MEMBERS_KEY, REGULATIONS_KEY } from './kv-keys.js';
+import { REGULATIONS_KEY } from './kv-keys.js';
+import { readRecords, RecordStoreBusyError } from './record-store.js';
 import { handlePageRequest } from './page-routes.js';
 import { handleAuthRequest, loginPageResponse } from './auth-routes.js';
 import { handleCmsRequest } from './cms-routes.js';
@@ -49,6 +50,7 @@ export { SiteStore } from './site-store.js';
 export { FlightStore } from './flight-store.js';
 export { FileStore } from './file-store.js';
 export { OrgStore } from './org-store.js';
+export { RecordStore } from './record-store.js';
 
 // Cloudflare numbers weekdays 1-7 starting on Sunday, so '1' would be Sunday; MON is unambiguous.
 const WEEKLY_REPORT_CRON = '0 1 * * MON';
@@ -71,7 +73,7 @@ function addSecurityHeaders(response, request) {
 const aiDeps = {
     sessionUser, readJsonLimited, withAiQuota, formStore, equipmentStoreRequest, aiDailyLimit, takeAttempt, giveBackAttempt,
     readRegulations: async env => parseRegulations(await env.DRONE_DB.get(REGULATIONS_KEY)),
-    listUsers, readMembers: async env => parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY))
+    listUsers, readMembers: env => readRecords(env, 'members')
 };
 
 // Tried in order; the first module that recognises the path answers.
@@ -159,6 +161,7 @@ async function handleRequest(request, env, ctx) {
         if (e instanceof FlightError) return Response.json({ error: e.message }, { status: e.status });
         if (e instanceof MessageError) return Response.json({ error: e.message }, { status: e.status });
         if (e instanceof EventError) return Response.json({ error: e.message }, { status: e.status });
+        if (e instanceof RecordStoreBusyError) return Response.json({ error: e.message }, { status: e.status });
         if (e instanceof PasswordResetRequiredError) {
             if (path === '/api/login') {
                 return loginPageResponse(env, e.message, 409);

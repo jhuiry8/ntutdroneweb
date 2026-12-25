@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { EquipmentStore } from '../src/worker.js';
+import { createRecordStore } from './helpers/org-store.js';
 
 function createMockKV(initial = {}) {
     const store = new Map(Object.entries(initial));
@@ -38,7 +39,7 @@ function fixture() {
         db.store.set(`session:${role}`, JSON.stringify({ username: role, version: 'v1' }));
     }
     const equipmentStore = createMockEquipmentStore();
-    const env = { DRONE_DB: db, EQUIPMENT_STORE: equipmentStore };
+    const env = { DRONE_DB: db, EQUIPMENT_STORE: equipmentStore, RECORD_STORE: createRecordStore() };
     const request = (path, role, method = 'GET', body) => worker.fetch(new Request(`https://example.com${path}`, {
         method,
         headers: { ...(role ? { Cookie: `session=${role}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
@@ -239,10 +240,9 @@ test('equipment durable store retains concurrent creates and imports the legacy 
 });
 
 test('member PATCH preserves omitted fields', async () => {
+    // A roster entry saved before joinedAt existed: it stays empty when other fields change.
     const { request, db } = fixture();
-    const created = await request('/api/members', 'finance', 'POST', { name: '保留資料', studentId: '1152C0010', phone: '0912345678', joinedAt: '2026-04-10' });
-    const member = await created.json();
-    member.joinedAt = '';
+    const member = { id: 'legacy-1', name: '保留資料', studentId: '1152C0010', phone: '0912345678', joinedAt: '', level: 'member', feeStatus: 'unpaid', createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z' };
     db.store.set('members:list', JSON.stringify([member]));
     const updated = await request(`/api/members/${member.id}`, 'finance', 'PATCH', { note: '只更新備註' });
     assert.equal(updated.status, 200);
