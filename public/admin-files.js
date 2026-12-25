@@ -121,13 +121,17 @@
     async function load(more) {
         if (state.loading) return;
         state.loading = true;
+        if (!more && !state.items.length) $('files-grid').innerHTML = '<p style="color:var(--text-muted);">載入中…</p>';
         try {
             if (!state.config) { state.config = await api('/api/files/config'); fillSelects(); }
             var data = await api('/api/files?' + query(more ? state.cursor : ''));
             state.items = more ? state.items.concat(data.items) : data.items;
             state.cursor = data.nextCursor; state.total = data.total;
             render();
-        } catch (error) { toast(error.message, true); }
+        } catch (error) {
+            toast(error.message, true);
+            if (!state.items.length) $('files-grid').innerHTML = '<p style="color:var(--text-muted);">載入失敗，請按「重新載入」再試一次。</p>';
+        }
         finally { state.loading = false; }
     }
     window.loadFiles = function () { return load(false); };

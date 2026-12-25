@@ -102,9 +102,9 @@ bucket_name = "your-r2-bucket-name" # Replaced from the CLOUDFLARE_R2_BUCKET Git
 binding = "BACKUPS"
 bucket_name = "ntut-drone-backups"
 
-# Weekly club report: every Monday 01:00 UTC (09:00 Taipei). See README「AI 功能」.
+# Weekly club report: every Monday 01:00 UTC (09:00 Taipei). Use MON, not 1: Cloudflare counts 1 as Sunday. See README「AI 功能」.
 [triggers]
 # Daily 19:00 UTC (03:00 Taipei): R2 backup (BACKUP_CRON in src/backup.js).
 # Daily 18:00 UTC (02:00 Taipei): overdue equipment loan reminder (LOAN_REMINDER_CRON in src/worker.js).
 # Daily 12:00 UTC (20:00 Taipei): day-before event reminders and certificate-expiry reminders (EVENT_REMINDER_CRON in src/event-routes.js).
-crons = ["0 1 * * 1", "0 19 * * *", "0 18 * * *", "0 12 * * *"]
+crons = ["0 1 * * MON", "0 19 * * *", "0 18 * * *", "0 12 * * *"]

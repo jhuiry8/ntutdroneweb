@@ -50,7 +50,8 @@ export { FlightStore } from './flight-store.js';
 export { FileStore } from './file-store.js';
 export { OrgStore } from './org-store.js';
 
-const WEEKLY_REPORT_CRON = '0 1 * * 1';
+// Cloudflare numbers weekdays 1-7 starting on Sunday, so '1' would be Sunday; MON is unambiguous.
+const WEEKLY_REPORT_CRON = '0 1 * * MON';
 const LOAN_REMINDER_CRON = '0 18 * * *';
 
 // The pages still use inline scripts and onclick handlers, so 'unsafe-inline'

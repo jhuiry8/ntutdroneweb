@@ -118,7 +118,7 @@ test('scheduled() runs the backup on the backup cron and the weekly report other
     await worker.scheduled({ cron: BACKUP_CRON }, env, ctx);
     await Promise.all(jobs);
     assert.equal([...env.BACKUPS.objects.keys()].length, 1);
-    await worker.scheduled({ cron: '0 1 * * 1' }, env, ctx);
+    await worker.scheduled({ cron: '0 1 * * MON' }, env, ctx);
     await Promise.all(jobs);
     assert.equal([...env.BACKUPS.objects.keys()].length, 1, 'weekly cron does not back up');
     assert.equal(env.BACKUPS.objects.size, 1);
