@@ -31,6 +31,8 @@ jobs:
   # Catches what unit tests and `wrangler deploy --dry-run` can't, such as a Worker that won't start.
   seed-check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,6 +59,18 @@ jobs:
           /tmp/shots-tool/node_modules/.bin/playwright install --with-deps chromium
       - name: Take screenshots
         run: NODE_PATH=/tmp/shots-tool/node_modules node scripts/staging/screenshots.mjs --url http://127.0.0.1:8787 --session-file .staging-session --out staging-screenshots
+      # Temporary (this PR only): puts the screenshots in the branch so the PR can show them.
+      - name: Commit screenshots to the PR branch
+        if: github.event_name == 'pull_request' && github.head_ref == 'claude/staging-previews'
+        run: |
+          mkdir -p docs/pr-screenshots/staging
+          cp staging-screenshots/*.png docs/pr-screenshots/staging/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_HEAD_REF"
+          git checkout -B "$GITHUB_HEAD_REF" "origin/$GITHUB_HEAD_REF"
+          git add docs/pr-screenshots/staging
+          git commit -m "Add staging screenshots from seed-check" && git push origin "HEAD:$GITHUB_HEAD_REF" || echo "Nothing to commit."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
