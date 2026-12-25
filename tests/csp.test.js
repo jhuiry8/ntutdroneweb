@@ -77,7 +77,7 @@ test('no source file builds HTML with an inline handler', () => {
     const files = [
         ...readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => `../src/${f}`),
         ...readdirSync(new URL('../src/templates/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => `../src/templates/${f}`),
-        ...readdirSync(new URL('../public/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => `../public/${f}`)
+        ...readdirSync(new URL('../public/', import.meta.url)).filter(f => f.endsWith('.js') || f.endsWith('.html')).map(f => `../public/${f}`)
     ];
     for (const file of files) {
         const code = read(file);
@@ -102,6 +102,7 @@ function definedGlobals() {
 test('every data-on-* action calls a function the page defines', () => {
     const globals = definedGlobals();
     const page = pageActions();
+    const allowed = new Set(page.ClubActions.names());
     const specs = [];
     for (const [name, html] of pages()) {
         for (const node of elements(html)) {
@@ -110,21 +111,26 @@ test('every data-on-* action calls a function the page defines', () => {
     }
     // Actions built inside public/*.js strings, e.g. data-on-click=\'["editMember","@data.id"]\'.
     for (const file of readdirSync(new URL('../public/', import.meta.url)).filter(f => f.endsWith('.js'))) {
-        for (const m of read(`../public/${file}`).matchAll(/data-on-[a-z]+=\\?'(\[[^']*?\])\\?'/g)) {
-            specs.push([file, 'data-on', m[1].replace(/'\+\w+\+'/g, '0')]);
-        }
+        // '+index+' style concatenations count as a number.
+        const code = read(`../public/${file}`).replace(/'\+\w+\+'/g, '0');
+        for (const m of code.matchAll(/data-on-[a-z]+=\\?'(\[[^']*?\])\\?'/g)) specs.push([file, 'data-on', m[1]]);
+        for (const m of code.matchAll(/setAttribute\('data-on-[a-z]+',\s*'(\[[^']*?\])'\)/g)) specs.push([file, 'setAttribute', m[1]]);
     }
     assert.ok(specs.length > 100, `expected the dashboard actions, found ${specs.length}`);
     for (const [where, key, spec] of specs) {
         const calls = page.ClubActions.parse(spec);
         assert.ok(calls.length > 0, `${where} ${key}: not valid action JSON: ${spec}`);
-        for (const call of calls) assert.ok(globals.has(call[0]), `${where} ${key}: ${call[0]} is not a global function`);
+        for (const call of calls) {
+            assert.ok(globals.has(call[0]), `${where} ${key}: ${call[0]} is not a global function`);
+            assert.ok(allowed.has(call[0]), `${where} ${key}: add ${call[0]} to ACTIONS in public/actions.js`);
+        }
     }
 });
 
 test('actions.js passes element values and runs calls in order', () => {
     const page = pageActions();
     const calls = [];
+    page.ClubActions.allow('first', 'second');
     page.first = function (...args) { calls.push(['first', this, ...args]); };
     page.second = (...args) => calls.push(['second', ...args]);
     const el = { value: 'v', checked: true, textContent: 'text', dataset: { id: '42' } };
@@ -142,10 +148,12 @@ test('actions.js never evaluates code and ignores unknown names', () => {
     const page = pageActions();
     let ran = false;
     page.safe = () => { ran = true; };
-    for (const spec of ['["alert(1)"]', '["constructor"]', '["safe.call"]', 'not json', '[]', '{"0":"safe"}']) {
+    page.fetch = () => { ran = true; };
+    for (const spec of ['["safe"]', '["fetch","/api/x"]', '["alert(1)"]', '["constructor"]', '["safe.call"]', 'not json', '[]', '{"0":"safe"}']) {
         assert.doesNotThrow(() => page.ClubActions.run(spec, { dataset: {} }, null), spec);
     }
-    assert.equal(ran, false);
+    assert.equal(ran, false, 'only listed actions may run');
+    page.ClubActions.allow('safe');
     page.ClubActions.run('["safe"]', { dataset: {} }, null);
     assert.equal(ran, true);
 });

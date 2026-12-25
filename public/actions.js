@@ -9,13 +9,36 @@
 //   "@event" the event        "@el" the element          "@value" element.value
 //   "@checked" element.checked "@text" element.textContent "@data.<key>" element.dataset[key]
 // The function is called with `this` set to the element, like an inline handler.
-// Nothing is evaluated: only a function that exists on window can be called, and only by its name.
+// Nothing is evaluated, and only the page actions listed in ACTIONS can be called, by name.
+// The list matters: without it, HTML that slipped past escaping could still call any global
+// (fetch, open, updateUser…) through a data-on-* attribute. tests/csp.test.js checks that
+// every action the pages use is listed; add new ones here (or with ClubActions.allow in a script).
 (function () {
     'use strict';
     if (window.ClubActions) return;
 
     var EVENTS = ['click', 'change', 'input', 'submit', 'keydown'];
     var NAME = /^[A-Za-z_$][\w$]*$/;
+    var ACTIONS = new Set([
+        'addBudgetRow', 'addNoteLink', 'adoptAmendment', 'applyBulkMembers', 'changePassword',
+        'closeAmendment', 'closeAmendmentForm', 'closePageForm', 'closePostForm', 'closeWindow',
+        'createFeeReceipt', 'createNote', 'createUser', 'deleteBulkMembers', 'deleteFeeReceipt',
+        'deleteMember', 'deleteNote', 'deletePage', 'deletePost', 'deleteRejectedFinance', 'editEquipment',
+        'editMember', 'editPage', 'editPost', 'exportFinanceCsv', 'fillFeeAmount', 'fillFeePayer',
+        'importBudgets', 'importFinanceLedger', 'insertCodeBlockMD', 'insertCodeInlineMD', 'insertImageMD',
+        'insertLinkMD', 'insertMD', 'insertTableMD', 'invalidateMemberImport', 'loadAdminEvents',
+        'loadAdminFlights', 'loadEquipment', 'loadFiles', 'loadFinance', 'loadForms', 'loadMembers',
+        'loadMyMember', 'loadNotes', 'loadRegulations', 'loadUsers', 'logout', 'matchBudgets',
+        'openAdoptForm', 'openAmendmentForm', 'openPageForm', 'openPostForm', 'previewMemberImport',
+        'printPage', 'printSelectedEquipmentLabels', 'recordSchoolApproval', 'removeClosest',
+        'removeMemberImportRow', 'removeParent', 'renderAmendmentDiff', 'renderRegulations',
+        'resetEquipmentForm', 'resetMemberForm', 'reviewFinance', 'saveBudgets', 'saveEquipment',
+        'saveFinanceTransaction', 'saveHomepage', 'saveMember', 'savePage', 'savePost', 'searchRegulation',
+        'setTransactionBudget', 'showEquipmentHistory', 'showPanel', 'showWhenValue', 'startAccountFor',
+        'startFeeFor', 'submitAmendment', 'submitMemberImport', 'syncAmendmentForm', 'syncMemberForm',
+        'toggleAdminMenu', 'toggleAllEquipment', 'toggleAllMembers', 'toggleMember', 'togglePreview',
+        'updateEquipmentSelectedCount', 'updateLivePreview', 'updateMemberImport', 'updateThresholdHint'
+    ]);
 
     function argValue(arg, el, event) {
         if (typeof arg !== 'string' || arg.charAt(0) !== '@') return arg;
@@ -39,7 +62,7 @@
         parse(spec).forEach(function (call) {
             var name = call[0];
             // Own properties only: global functions, never inherited ones such as constructor.
-            var fn = typeof name === 'string' && NAME.test(name) && Object.prototype.hasOwnProperty.call(window, name) ? window[name] : null;
+            var fn = typeof name === 'string' && NAME.test(name) && ACTIONS.has(name) && Object.prototype.hasOwnProperty.call(window, name) ? window[name] : null;
             if (typeof fn !== 'function') { console.error('Unknown page action:', name); return; }
             fn.apply(el, call.slice(1).map(function (arg) { return argValue(arg, el, event); }));
         });
@@ -67,5 +90,9 @@
         if (target) target.style.display = el.value === value ? '' : 'none';
     };
 
-    window.ClubActions = { run: run, parse: parse };
+    // Scripts (not markup) may add actions of their own.
+    function allow() { for (var i = 0; i < arguments.length; i++) if (NAME.test(arguments[i])) ACTIONS.add(arguments[i]); }
+    function names() { return Array.from(ACTIONS); }
+
+    window.ClubActions = { run: run, parse: parse, allow: allow, names: names };
 })();
