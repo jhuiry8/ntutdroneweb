@@ -31,11 +31,25 @@
 功能分支 (claude/*、feature/*)  ──PR──▶  develop  ──發布 PR──▶  main（正式發布）
 ```
 
-* **develop**：整合分支。PR 在此只跑測試與建置檢查（網站測試、桌面版與 Android 建置），**不會部署也不會發布**。
+* **develop**：整合分支。PR 在此跑測試與建置檢查（網站測試、桌面版與 Android 建置），不會部署到正式網站。合併進 develop 後會自動更新 **測試機**（見下方）。
 * **main**：正式發布分支。合併後先跑網站測試與建置檢查（`deploy.yml` 呼叫 `test.yml`），**全部通過才部署**網站到 Cloudflare；測試失敗時網站維持上一版。`desktop/`、`android/` 有變動時另外發布桌面版安裝檔與 Android APK。
 * 日常功能一律先對 **develop** 開 PR。要上線時，開一個 **develop → main** 的發布 PR，確認後合併。
 * 對 `main` 開的 PR 只接受來自 `develop` 或 `hotfix/*`（緊急修正）的分支，其他來源 `branch-flow` 檢查會失敗。
 * 建議在 GitHub **Settings → Branches** 為 `main` 與 `develop` 設分支保護：要求 PR、要求 `test` 檢查通過；`main` 再加上 `only-from-develop` 檢查，並限制直接 push。
+
+### 測試機（staging）
+
+develop 每次更新，`.github/workflows/staging.yml` 會把它部署成 Cloudflare 的 **Worker Preview**（名稱 `develop`），網址顯示在該次 Actions 執行的摘要（Summary）最上方。
+
+* **資料和正式站完全分開**：Durable Object 由 Cloudflare 自動給每個 Preview 一份空的儲存空間；KV 用 `ntut-drone-web-staging`、檔案用 R2 `ntut-drone-files-staging`，第一次部署時自動建立，不用手動開。
+* **不會打擾任何人**：Preview 不跑排程（週報、提醒、備份），也不帶正式站的金鑰（AI、Discord/LINE、Webhook、Turnstile），不會發出通知。
+* **假資料**：第一次部署會用 `scripts/staging/seed.mjs` 透過網站 API 填入假資料：30 位社員（學號都是 `TEST` 開頭、Email 是 `@example.com`）、5 堂社課和出席、預算與 10 筆帳、文章、器材、活動、公告、會議、飛行紀錄、筆記和 2 個檔案。內容都標【測試】，不會從正式站複製任何資料。
+* **登入帳號**：`admin`（社長）、`finance-test`（財務）、`cadre-test`（幹部）、`member-test`（社員），密碼都是 GitHub secret `STAGING_PASSWORD`。
+* **重置**：到 Actions → **Staging site (測試機)** → Run workflow，勾選 `reset`，會刪掉 Preview 和 staging KV 的資料後重新部署、重新填入假資料。
+* **只要設定一次**：在 GitHub Settings → Secrets and variables → Actions 新增 `STAGING_PASSWORD`（至少 8 字元）。`CLOUDFLARE_API_TOKEN` 需要 Workers KV Storage 與 Workers R2 Storage 的編輯權限（部署正式站用的權杖通常已經有）。
+* Preview 網址預設任何人都能開。只是假資料，但若不想讓外人看到，可以在 Cloudflare 後台用 Cloudflare Access 加上登入。
+* 對 develop 開的每個 PR 會在 GitHub 的機器上用 `wrangler dev` 啟動網站並填入同一份假資料，確認網站能啟動、假資料建得起來，不需要 Cloudflare 帳號。
+* 自己電腦也能跑：`npx wrangler dev` 啟動後，另開終端機執行 `STAGING_PASSWORD=至少八個字 node scripts/staging/seed.mjs --url http://localhost:8787 --local`。
 
 ## 🚀 完整部署教學 (完全免本地指令流程)
 
