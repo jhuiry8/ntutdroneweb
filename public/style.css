@@ -1416,3 +1416,10 @@ footer {
     }
 }
 
+
+/* Page templates (calendar, equipment loan, app download) fill some controls with
+   --color-primary and set white text in their own <style>. In dark mode the bright orange needs
+   dark text, so these win on specificity. The drawer's e-mail button carries an inline blue
+   background in the templates; it follows the accent instead. */
+html body .cal-btn.on, html body .cal-day.today .num, html body .pl-steps li::before, html body .pl-btn.primary, html body .dl-btn { color: var(--color-on-primary); }
+.drawer-cta-btn[style*="background"] { background: var(--color-primary) !important; }
