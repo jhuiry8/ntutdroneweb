@@ -24,7 +24,7 @@
     var style = document.createElement('style');
     style.textContent = [
         '.files-drop { display:grid; gap:6px; justify-items:center; padding:28px 16px; border:2px dashed var(--border-glass); border-radius:14px; cursor:pointer; text-align:center; }',
-        '.files-drop:hover, .files-drop:focus, .files-drop.over { border-color:var(--color-cyan); background:rgba(34,211,238,.08); outline:none; }',
+        '.files-drop:hover, .files-drop:focus, .files-drop.over { border-color:var(--color-cyan); background:rgba(251,146,60,.08); outline:none; }',
         '.files-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }',
         '.file-card { border:1px solid var(--border-glass); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }',
         '.file-thumb { height:130px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.04); font-size:2rem; }',
@@ -121,13 +121,17 @@
     async function load(more) {
         if (state.loading) return;
         state.loading = true;
+        if (!more && !state.items.length) $('files-grid').innerHTML = '<p style="color:var(--text-muted);">載入中…</p>';
         try {
             if (!state.config) { state.config = await api('/api/files/config'); fillSelects(); }
             var data = await api('/api/files?' + query(more ? state.cursor : ''));
             state.items = more ? state.items.concat(data.items) : data.items;
             state.cursor = data.nextCursor; state.total = data.total;
             render();
-        } catch (error) { toast(error.message, true); }
+        } catch (error) {
+            toast(error.message, true);
+            if (!state.items.length) $('files-grid').innerHTML = '<p style="color:var(--text-muted);">載入失敗，請按「重新載入」再試一次。</p>';
+        }
         finally { state.loading = false; }
     }
     window.loadFiles = function () { return load(false); };

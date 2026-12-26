@@ -35,6 +35,7 @@ from .pages.members import FeeReceiptsPage, MembersPage
 from .pages.messages import AnnouncementsPage, MessagesPage, PushSettingsDialog
 from .pages.other import AccountPage, RegulationsPage
 from .pages.website import HomepagePage, PagesPage, PostsPage
+from .responsive import make_responsive
 from .updater import PublishDialog, check_and_offer
 from .widgets import background, open_url, show_error
 
@@ -61,7 +62,7 @@ def navigation(role) -> list:
 class MainWindow(QMainWindow):
     def __init__(self, api: ApiClient, user: dict, login_factory=None):
         super().__init__()
-        self.api = api
+        self.api = make_responsive(api)  # also covers clients made by auto login
         self.user = user
         self.login_factory = login_factory
         self.tray = None

@@ -12,7 +12,8 @@ import { createCaptcha, verifyCaptcha } from './captcha.js';
 import { parseCookies, readJsonObject } from './request.js';
 import { siteStore, captchaStore, takeAttempt, giveBackAttempt, readSiteSettings, MEMBER_LOGIN_CLOSED, sessionUser, listUsers, verifyTurnstile, withAccess } from './session.js';
 import { parseStoredList } from './validation.js';
-import { MEMBERS_KEY, MEMBERSHIP_RECEIPTS_KEY, SITE_SETTINGS_KEY } from './kv-keys.js';
+import { MEMBERSHIP_RECEIPTS_KEY, SITE_SETTINGS_KEY } from './kv-keys.js';
+import { readRecords } from './record-store.js';
 
 // Legacy unsalted admin hash format (migrated to PBKDF2 on first login)
 const SALT = 'ntut_drone_salt_123';
@@ -194,7 +195,7 @@ export async function handleAuthRequest(request, env) {
         if (method === 'GET') {
             const users = await listUsers(env);
             const access = await accessMap(env, users);
-            const members = new Map(parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY)).map(member => [member.id, member]));
+            const members = new Map((await readRecords(env, 'members')).map(member => [member.id, member]));
             return Response.json(users.map(item => {
                 const member = item.memberId ? members.get(item.memberId) : null;
                 const held = access[item.username];
@@ -212,7 +213,7 @@ export async function handleAuthRequest(request, env) {
         if (body.memberId !== undefined) {
             memberId = typeof body.memberId === 'string' ? body.memberId : '';
             if (memberId) {
-                const members = parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY));
+                const members = await readRecords(env, 'members');
                 if (!members.some(member => member.id === memberId)) return Response.json({ error: '社員不存在' }, { status: 404 });
                 const owner = (await listUsers(env)).find(item => item.memberId === memberId && item.username !== username);
                 if (owner) return Response.json({ error: `此社員已綁定帳號 ${owner.username}` }, { status: 409 });
@@ -321,7 +322,7 @@ export async function handleAuthRequest(request, env) {
     if (path === '/api/me' && method === 'GET') {
         const user = await sessionUser(request, env);
         if (!user) return Response.json({ error: '未授權' }, { status: 401 });
-        const member = user.memberId ? parseStoredList(await env.DRONE_DB.get(MEMBERS_KEY)).find(item => item.id === user.memberId) : null;
+        const member = user.memberId ? (await readRecords(env, 'members')).find(item => item.id === user.memberId) : null;
         const receipts = member ? parseStoredList(await env.DRONE_DB.get(MEMBERSHIP_RECEIPTS_KEY)).filter(item => item.memberId === member.id)
             .sort((a, b) => b.date.localeCompare(a.date)).map(({ date, amount, feeType, semester, receiptNumber }) => ({ date, amount, feeType, semester, receiptNumber })) : [];
         // `role` stays for old clients (the main position's legacy value); `positions` and `permissions` are what they may do.

@@ -15,7 +15,7 @@
     --glass-border: rgba(255, 255, 255, .85);
     --glass-spec: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(15, 23, 42, .05), inset 0 0 18px rgba(255, 255, 255, .35);
     --glass-shadow: 0 10px 30px rgba(30, 58, 110, .18);
-    --glass-pill: rgba(37, 99, 235, .13);
+    --glass-pill: rgba(194, 65, 12, .12);
 }
 @media (max-width: 768px) {
     @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -38,9 +38,9 @@
         .pwa-modal-card { background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-border); box-shadow: var(--glass-spec), var(--glass-shadow); color: var(--text-primary); border-radius: 28px; }
     }
     /* Ambient colour behind the glass so it has something to refract */
-    body { background-image: radial-gradient(60vmax 60vmax at 0% 0%, rgba(59,130,246,.22), transparent 60%), radial-gradient(50vmax 50vmax at 100% 30%, rgba(167,139,250,.16), transparent 60%); background-attachment: fixed; }
-    [data-theme="light"] body { background-image: radial-gradient(60vmax 60vmax at 0% 0%, rgba(96,165,250,.35), transparent 60%), radial-gradient(50vmax 50vmax at 100% 30%, rgba(196,181,253,.35), transparent 60%); }
-    [data-theme="light"] .mobile-nav-item.active, [data-theme="light"] .mobile-nav-item:hover { color: #2563eb; }
+    body { background-image: radial-gradient(60vmax 60vmax at 0% 0%, rgba(251,146,60,.14), transparent 60%), radial-gradient(50vmax 50vmax at 100% 30%, rgba(96,165,250,.12), transparent 60%); background-attachment: fixed; }
+    [data-theme="light"] body { background-image: radial-gradient(60vmax 60vmax at 0% 0%, rgba(251,146,60,.22), transparent 60%), radial-gradient(50vmax 50vmax at 100% 30%, rgba(96,165,250,.2), transparent 60%); }
+    [data-theme="light"] .mobile-nav-item.active, [data-theme="light"] .mobile-nav-item:hover { color: #c2410c; }
     [data-theme="light"] .pwa-modal-card, [data-theme="light"] .pwa-smart-banner { color: #0f172a; }
     [data-theme="light"] .pwa-modal-card *, [data-theme="light"] .pwa-smart-banner * { border-color: rgba(15,23,42,.12); }
     [data-theme="light"] .pwa-modal-card p, [data-theme="light"] .pwa-modal-card li, [data-theme="light"] .pwa-modal-card h3, [data-theme="light"] .pwa-modal-card h4, [data-theme="light"] .pwa-modal-card span { color: #1e293b !important; }

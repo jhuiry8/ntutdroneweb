@@ -1,5 +1,6 @@
 import { OrgStore } from '../../src/org-store.js';
 import { FileStore } from '../../src/file-store.js';
+import { RecordStore } from '../../src/record-store.js';
 
 // In-memory Durable Object whose transactions run one at a time, like the real runtime.
 export function durableObject(Class) {
@@ -20,6 +21,7 @@ export function durableObject(Class) {
 
 export const createOrgStore = () => durableObject(OrgStore);
 export const createFileStore = () => durableObject(FileStore);
+export const createRecordStore = () => durableObject(RecordStore);
 
 // Adds an ORG_STORE binding to an env.
 export function withOrgStore(env) { env.ORG_STORE = createOrgStore(); return env; }

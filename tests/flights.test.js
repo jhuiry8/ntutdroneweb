@@ -208,7 +208,7 @@ test('flight page and pure helpers', async () => {
     assert.equal(old.headers.get('location'), 'https://example.com/admin/dashboard#flights');
     const member = await request('/admin/dashboard', 'alice');
     assert.match(member.body, /id="panel-flights"[^>]*data-officer=""/);
-    assert.ok(member.body.includes("loadAdminFlights()"));
+    assert.ok(member.body.includes('["loadAdminFlights"]'));
     assert.ok(!member.body.includes('id="panel-events"'));
     const officer = await request('/admin/dashboard', 'cadre1');
     assert.match(officer.body, /id="panel-flights"[^>]*data-officer="1"/);

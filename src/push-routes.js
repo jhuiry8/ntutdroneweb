@@ -1,6 +1,7 @@
 // Browser push subscriptions (KV "push:<username>") and the helper that sends a notification
 // to some accounts. Subscriptions are per browser; prefs say which kinds that browser wants.
 import { sendWebPush, validEndpoint, pushConfigured } from './webpush.js';
+import { listKvKeys } from './kv-list.js';
 
 const PREFIX = 'push:';
 const MAX_PER_USER = 8;
@@ -13,7 +14,7 @@ async function readSubs(env, username) {
 const writeSubs = (env, username, list) => list.length ? env.DRONE_DB.put(PREFIX + username, JSON.stringify(list)) : env.DRONE_DB.delete(PREFIX + username);
 
 export async function usersWithSubscriptions(env) {
-    return (await env.DRONE_DB.list({ prefix: PREFIX })).keys.map(key => key.name.slice(PREFIX.length));
+    return (await listKvKeys(env.DRONE_DB, PREFIX)).map(name => name.slice(PREFIX.length));
 }
 
 // Sends `payload` ({ title, body, tab, conv, url, kind }) to every subscribed browser of `usernames`

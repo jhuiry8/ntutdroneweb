@@ -228,7 +228,7 @@
     // ---------------------------------------------------------------- 幹部名冊
     var officersPanel = document.getElementById('panel-officers');
     if (officersPanel) {
-        var nav = document.querySelector('button[onclick*="showPanel(\'officers\')"]');
+        var nav = document.querySelector('button[data-on-click*=\'"showPanel","officers"\']');
         if (nav) nav.addEventListener('click', function () { loadOfficers(); });
     }
     var officerState = { year: '', data: null, me: null };

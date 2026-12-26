@@ -58,10 +58,11 @@ export async function handlePageRequest(request, env) {
         const postsListJson = await env.DRONE_DB.get('posts_list');
         const postsList = postsListJson ? JSON.parse(postsListJson) : [];
         
-        // Filter by language
-        const filteredPosts = postsList.filter(p => (p.lang || 'zh') === lang);
+        // Filter by language, then by the search words from the home page (?q=)
+        const query = (url.searchParams.get('q') || '').trim().slice(0, 100);
+        const filteredPosts = postsList.filter(p => (p.lang || 'zh') === lang && postMatchesQuery(p, query));
         
-        return new Response(renderBlogList(filteredPosts, lang), {
+        return new Response(renderBlogList(filteredPosts, lang, query), {
             headers: getResponseHeaders()
         });
     }
@@ -152,4 +153,12 @@ export async function handlePageRequest(request, env) {
     }
 
     return null;
+}
+
+// Case-insensitive match of every search word against a post's title, summary and slug.
+export function postMatchesQuery(post, query) {
+    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = [post.title, post.summary, post.slug].map(v => String(v || '').toLowerCase()).join(' ');
+    return words.every(word => text.includes(word));
 }

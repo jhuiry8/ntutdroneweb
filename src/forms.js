@@ -478,9 +478,10 @@ function page(title, sheets) {
 <meta name="robots" content="noindex">
 <title>${escapeHtml(title)}</title>
 <style>${PRINT_CSS}</style>
+<script src="/actions.js" defer></script>
 </head>
 <body>
-<div class="toolbar"><button type="button" class="primary" onclick="window.print()">列印／另存 PDF</button><button type="button" onclick="window.close()">關閉</button><span>請以 A4、縮放 100% 列印，並取消瀏覽器的「頁首及頁尾」。</span></div>
+<div class="toolbar"><button type="button" class="primary" data-on-click='["printPage"]'>列印／另存 PDF</button><button type="button" data-on-click='["closeWindow"]'>關閉</button><span>請以 A4、縮放 100% 列印，並取消瀏覽器的「頁首及頁尾」。</span></div>
 ${sheets}
 </body>
 </html>`;

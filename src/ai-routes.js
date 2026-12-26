@@ -11,6 +11,7 @@ import {
     reviewAmendment, summarizeReport, runAssistant
 } from './ai.js';
 import { FINANCE_BUDGETS_KEY, FINANCE_TRANSACTIONS_KEY, MEMBERS_KEY, REGULATIONS_KEY, REGULATION_AMENDMENTS_KEY, NOTES_KEY, AI_REPORTS_KEY } from './kv-keys.js';
+import { readRecords, updateRecords } from './record-store.js';
 
 export const KEYS = {
     budgets: FINANCE_BUDGETS_KEY,
@@ -28,7 +29,8 @@ function list(json) {
     const parsed = JSON.parse(json);
     return Array.isArray(parsed) ? parsed : [];
 }
-const readList = async (env, key) => list(await env.DRONE_DB.get(key));
+// The roster and the ledger live in the RecordStore; every other key is still read from KV.
+const readList = async (env, key) => key === KEYS.members ? readRecords(env, 'members') : key === KEYS.transactions ? readRecords(env, 'transactions') : list(await env.DRONE_DB.get(key));
 const dayOffset = (today, days) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 function recordTitle(record) {
     try { return record.title || formTitle(record.type, record.data); } catch { return ''; }
@@ -325,18 +327,18 @@ export async function handleAiRequest(request, env, deps) {
         const budgetId = String(body?.budgetId ?? '');
         const budgets = await readList(env, KEYS.budgets);
         if (budgetId && !budgets.some(item => item.id === budgetId)) return json({ error: '預算分類不存在' }, 400);
-        const transactions = await readList(env, KEYS.transactions);
-        const transaction = transactions.find(item => item.id === budgetMatch[1]);
-        if (!transaction) return json({ error: '帳目不存在' }, 404);
-        if (transaction.kind !== 'expense') return json({ error: '只有支出可以歸入預算分類' }, 400);
-        if (transaction.status === 'rejected') return json({ error: '已退回的帳目不能修改' }, 409);
-        // Approved items keep their category unless it was empty (or the 審核者 re-files it), so reviewed totals do not shift silently.
-        if (transaction.status === 'approved' && transaction.budgetId && !can.financeApprove) return json({ error: '已核准且已有分類的帳目不能改分類' }, 409);
-        transaction.budgetId = budgetId;
-        transaction.budgetSetBy = user.username;
-        transaction.budgetSetAt = new Date().toISOString();
-        await env.DRONE_DB.put(KEYS.transactions, JSON.stringify(transactions));
-        return json(transaction);
+        return updateRecords(env, 'transactions', transactions => {
+            const transaction = transactions.find(item => item.id === budgetMatch[1]);
+            if (!transaction) return { value: json({ error: '帳目不存在' }, 404) };
+            if (transaction.kind !== 'expense') return { value: json({ error: '只有支出可以歸入預算分類' }, 400) };
+            if (transaction.status === 'rejected') return { value: json({ error: '已退回的帳目不能修改' }, 409) };
+            // Approved items keep their category unless it was empty (or the 審核者 re-files it), so reviewed totals do not shift silently.
+            if (transaction.status === 'approved' && transaction.budgetId && !can.financeApprove) return { value: json({ error: '已核准且已有分類的帳目不能改分類' }, 409) };
+            transaction.budgetId = budgetId;
+            transaction.budgetSetBy = user.username;
+            transaction.budgetSetAt = new Date().toISOString();
+            return { list: transactions, value: json(transaction) };
+        });
     }
 
     if (path === '/api/ai/status' && method === 'GET') {

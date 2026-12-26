@@ -31,11 +31,39 @@
 功能分支 (claude/*、feature/*)  ──PR──▶  develop  ──發布 PR──▶  main（正式發布）
 ```
 
-* **develop**：整合分支。PR 在此只跑測試與建置檢查（網站測試、桌面版與 Android 建置），**不會部署也不會發布**。
-* **main**：正式發布分支。合併後自動部署網站到 Cloudflare，並在 `desktop/`、`android/` 有變動時發布桌面版安裝檔與 Android APK。
+* **develop**：整合分支。PR 在此跑測試與建置檢查（網站測試、桌面版與 Android 建置），不會部署到正式網站。合併進 develop 後會自動更新 **測試機**（見下方）。
+* **main**：正式發布分支。合併後先跑網站測試與建置檢查（`deploy.yml` 呼叫 `test.yml`），**全部通過才部署**網站到 Cloudflare；測試失敗時網站維持上一版。`desktop/`、`android/` 有變動時另外發布桌面版安裝檔與 Android APK。
 * 日常功能一律先對 **develop** 開 PR。要上線時，開一個 **develop → main** 的發布 PR，確認後合併。
 * 對 `main` 開的 PR 只接受來自 `develop` 或 `hotfix/*`（緊急修正）的分支，其他來源 `branch-flow` 檢查會失敗。
 * 建議在 GitHub **Settings → Branches** 為 `main` 與 `develop` 設分支保護：要求 PR、要求 `test` 檢查通過；`main` 再加上 `only-from-develop` 檢查，並限制直接 push。
+
+### 測試機（staging）
+
+develop 每次更新，`.github/workflows/staging.yml` 會把它部署成 Cloudflare 的 **Worker Preview**（名稱 `develop`），網址顯示在該次 Actions 執行的摘要（Summary）最上方。
+
+* **資料和正式站完全分開**：Durable Object 由 Cloudflare 自動給每個 Preview 一份空的儲存空間；KV 用 `ntut-drone-web-staging`、檔案用 R2 `ntut-drone-files-staging`，第一次部署時自動建立，不用手動開。
+* **不會打擾任何人**：Preview 不跑排程（週報、提醒、備份），也不帶正式站的金鑰（AI、Discord/LINE、Webhook、Turnstile），不會發出通知。
+* **假資料**：第一次部署會用 `scripts/staging/seed.mjs` 透過網站 API 填入假資料：30 位社員（學號都是 `TEST` 開頭、Email 是 `@example.com`）、5 堂社課和出席、預算與 10 筆帳、文章、器材、活動、公告、會議、飛行紀錄、筆記和 2 個檔案。內容都標【測試】，不會從正式站複製任何資料。
+* **登入帳號**：`admin`（社長）、`finance-test`（財務）、`cadre-test`（幹部）、`member-test`（社員），密碼都是 GitHub secret `STAGING_PASSWORD`。
+* **重置**：到 Actions → **Staging site (測試機)** → Run workflow，勾選 `reset`，會刪掉 Preview 和 staging KV 的資料後重新部署、重新填入假資料。
+* **只要設定一次**：在 GitHub Settings → Secrets and variables → Actions 新增 `STAGING_PASSWORD`（至少 8 字元）。`CLOUDFLARE_API_TOKEN` 需要 Workers KV Storage 與 Workers R2 Storage 的編輯權限（部署正式站用的權杖通常已經有）。
+* Preview 網址預設任何人都能開。只是假資料，但若不想讓外人看到，可以在 Cloudflare 後台用 Cloudflare Access 加上登入。
+* 對 develop 開的每個 PR 會在 GitHub 的機器上用 `wrangler dev` 啟動網站並填入同一份假資料，確認網站能啟動、假資料建得起來，不需要 Cloudflare 帳號。
+* 自己電腦也能跑：`npx wrangler dev` 啟動後，另開終端機執行 `STAGING_PASSWORD=至少八個字 node scripts/staging/seed.mjs --url http://localhost:8787 --local`。
+
+### 🖼️ 每個 PR 都要附測試截圖
+
+* **自動截圖**：`pr-screenshots.yml` 會在每個對 `develop`／`main` 開的 PR 上，用 `wrangler dev` 在 CI 本機啟動網站（只用本機的 KV、Durable Object 與 R2，**不連正式網站、不用任何金鑰**），以測試機同一份假資料（`scripts/staging/seed.mjs --local`）填好後，用 Playwright 拍下所有公開頁面與後台每個分頁，各有淺色／深色、電腦／手機四種畫面。PR 改到 `desktop/` 時，也會用 `desktop/tools/manual_checks/mock_server_ui.py` 拍下桌面版每個頁面與對話框。
+* 截圖會貼在 PR 的一則留言（每次 push 自動更新）；圖片放在本 repo 的 `ci-screenshots` 分支（每次覆寫成單一 commit，請勿合併），PR 關閉 30 天後移除；原圖也在該次執行的 Artifacts（保留 14 天）。
+* 任何頁面回應 5xx 或出現 JavaScript 錯誤時，`capture` 檢查會失敗。可在分支保護規則中把 `capture` 設為必要檢查。
+* **自動截圖拍不到的部分**（Android App、Windows 實機上的桌面版、需要真實外部服務的畫面，例如 Turnstile、Google 雲端硬碟、LINE／Discord 推播、AI 回覆）：請自行截圖，拖曳到 PR 說明的「測試截圖」區塊。PR 範本在 `.github/pull_request_template.md`。
+* 在自己電腦上跑（`npx wrangler dev --port 8787` 啟動後，另開終端機）：
+
+  ```bash
+  npx playwright install chromium
+  STAGING_PASSWORD=local-check-password node scripts/staging/seed.mjs --url http://127.0.0.1:8787 --local --keep-session /tmp/session
+  node tools/screenshots/capture.mjs http://127.0.0.1:8787 "$(cat /tmp/session)" shots
+  ```
 
 ## 🚀 完整部署教學 (完全免本地指令流程)
 
@@ -126,6 +154,16 @@
 * **結果寫回**：表決結束後，報告自動變成「委員會審核通過」（附會議與時間）或「退回」（附結果與議案紀錄中的意見）；退回後總務修正帳目、送審新版本。審核通過的決算可一鍵加入下一次社員大會議程的「報告事項」（章程第十一條第二款），只放摘要，完整內容仍受權限保護。
 * 報告存放在 KV（`finance:reports` 索引與 `finance:report:<id>`），每日備份已包含。
 
+### 1-0-2. 社員名冊與收支帳目（RecordStore）
+
+社員名冊與收支帳目存在 `RECORD_STORE` Durable Object（`src/record-store.js`），不再整包存在 KV。
+
+* **為什麼**：以前兩份資料各是 KV 裡的一整包（`members:list`、`finance:transactions`），每次修改都整包讀出再寫回。KV 不保證立即同步，也沒有「比對後才寫入」，兩位幹部同時存檔時，後存的會蓋掉先存的。現在每次寫入都帶著讀取時的版本號，有人搶先存過就自動重讀、重做一次修改，兩邊的修改都會保留。
+* **舊資料搬移**：自動進行。部署後第一次讀取時，把 KV 裡的舊名冊和舊帳目複製進 RecordStore，不用手動操作。
+* **KV 副本**：RecordStore 是唯一的正式資料。每次成功寫入後，也會把整份清單寫回原本的 KV 鍵，但只是盡力而為：兩次寫入可能先後顛倒，KV 也大約每秒只接受同一個鍵寫入一次，所以副本可能稍微落後。它的用途是「退回上一版程式」時有接近最新的資料；每日備份會直接匯出 RecordStore，不依賴這份副本。
+* **注意**：若退回舊版程式後又在舊版修改了名冊或帳目，再部署新版時 RecordStore 不會讀到那些修改（它只在第一次讀取時從 KV 搬移）。
+* **部署**：`wrangler.toml` 新增 `RECORD_STORE` binding 與 migration `v13`（`new_sqlite_classes = ["RecordStore"]`）。`v10`、`v11` 仍保留給問卷與社課報名分支。
+
 ### 1-1. 手機版行動支援（PWA 純網頁加入主畫面 & 原生 Android APK）
 * **🍎 蘋果 iOS (iPhone / iPad)**：支援 **PWA 純網頁加入主畫面**。使用 Safari 開啟社團網站後，點擊下方「分享」圖示 ➔ 「加入主畫面」，即可像原生 App 一樣以獨立全螢幕開啟，自動隱藏網址列，享有 iPhone Safari 安全邊界適配（動態島／瀏海／底部 Home Bar）、Service Worker 離線快取與智慧安裝導引。
 * **🤖 安卓 Android**：
@@ -209,7 +247,7 @@
 * **選填設定**（Cloudflare Worker 變數）：
   * `AI_DAILY_LIMIT`：每人每日 AI 使用次數上限（1–1000，預設 30）。AI 助理每問一題算 1 次。
   * `REPORT_WEBHOOK_URL`（建議設為加密變數）：Discord 或 Slack 的 Incoming Webhook 網址，設定後週報會自動發送到社團群組。
-  * 排程設定在 `wrangler.toml` 的 `[triggers] crons`（預設 `0 1 * * 1`，即每週一 UTC 01:00）。未設定 AI 金鑰時，週報仍會產生系統統計，只是沒有 AI 摘要。
+  * 排程設定在 `wrangler.toml` 的 `[triggers] crons`（預設 `0 1 * * MON`，即每週一 UTC 01:00。Cloudflare 的星期數字 1 是星期日，請用 MON 這類英文縮寫）。未設定 AI 金鑰時，週報仍會產生系統統計，只是沒有 AI 摘要。
 * **個資提醒**：AI 助理查社員資料時不會取得電話與 Email；「AI 整理雜亂名單」則會把貼上的名單送到 AI 服務商（Groq 或 Google），送出前會再次提醒，建議先刪除不需要的欄位。
 * AI 可能出錯，金額、人數等重要數字請以系統頁面為準。
 
@@ -237,7 +275,7 @@
 
 每天 03:00（台北時間）Cron 會把資料備份到獨立的 R2 bucket（binding `BACKUPS`），檔名為 `backups/YYYY-MM-DD.json`，只保留最近 30 份（可用變數 `BACKUP_KEEP` 調整），更早的自動刪除。同一天重跑會覆蓋當天檔案。每日排程在 `wrangler.toml` 的 `crons` 第二項（`0 19 * * *`，UTC），週報排程不受影響；`scheduled()` 依 `controller.cron` 分辨要跑哪一個，改動排程字串時請同步修改 `src/backup.js` 的 `BACKUP_CRON`。
 
-**備份內容**：KV 中 `src/kv-keys.js` 列出的資料、`user:*` 帳號、文章與頁面（`posts_list`、`post:*`、`pages_list`、`page:*`、`homepage_content`）、`admin_password_hash`、推播設定；行事曆訂閱權杖（`calendar:*`）；以及 EquipmentStore、FormStore、SiteStore、MeetingStore、MessageStore、FileStore（檔案庫中繼資料，檔案本身在 R2 檔案庫 bucket）、ClassStore、EventStore、FlightStore 九個 Durable Object 的完整儲存內容（各 DO 的內部匯出端點，外部無法呼叫）。**不含** `session:*` 登入狀態，以及 SiteStore 中幾分鐘就過期的驗證碼與登入次數計數。
+**備份內容**：KV 中 `src/kv-keys.js` 列出的資料、`user:*` 帳號、文章與頁面（`posts_list`、`post:*`、`pages_list`、`page:*`、`homepage_content`）、`admin_password_hash`、推播設定；行事曆訂閱權杖（`calendar:*`）；以及 EquipmentStore、FormStore、SiteStore、MeetingStore、MessageStore、FileStore（檔案庫中繼資料，檔案本身在 R2 檔案庫 bucket）、ClassStore、EventStore、FlightStore、OrgStore、RecordStore（社員名冊與收支帳目）十一個 Durable Object 的完整儲存內容（各 DO 的內部匯出端點，外部無法呼叫）。**不含** `session:*` 登入狀態，以及 SiteStore 中幾分鐘就過期的驗證碼與登入次數計數。
 
 **自動建立 bucket**：部署流程（`deploy.yml` 的「Ensure R2 buckets exist」）會檢查 `wrangler.toml` 裡的 R2 bucket，不存在就自動建立（預設私有）；若 API Token 沒有 R2 權限，會停在這一步並顯示清楚的錯誤訊息，而不是讓 `wrangler deploy` 失敗。
 
@@ -249,12 +287,12 @@
 
 **失敗通知**：排程備份失敗時會記錄失敗原因（`GET /api/backup/status` 可查），並且若已設定 `REPORT_WEBHOOK_URL`，會往同一個群組發送「網站自動備份失敗」。建議設定該變數，並偶爾看一下 `status`，不要等到要還原時才發現備份早已中斷。
 
-**Cloudflare 子請求上限**：KV 已用批次讀取（每 100 個 key 算 1 次），一次備份約需 `4 + ⌈key 數 ÷ 100⌉ + 9 + 3` 次子請求（KV 列表、KV 讀取、9 個 DO、R2 寫入與整理）。免費方案上限 50 次，約可支撐 3,000 個 KV key；帳號、文章、頁面特別多時請升級付費方案（上限 1,000 次）。
+**Cloudflare 子請求上限**：KV 已用批次讀取（每 100 個 key 算 1 次），一次備份約需 `4 + ⌈key 數 ÷ 100⌉ + 11 + 3` 次子請求（KV 列表、KV 讀取、11 個 DO、R2 寫入與整理）。免費方案上限 50 次，約可支撐 3,000 個 KV key；帳號、文章、頁面特別多時請升級付費方案（上限 1,000 次）。
 
 **手動還原步驟**（尚無自動還原功能）：
 1. 下載備份檔（`GET /api/backup/latest` 或 R2 控制台），確認 `format` 為 1。
 2. KV：`kv` 欄位是 `{ key: 原始字串值 }`，用 `wrangler kv key put --binding DRONE_DB "<key>" "<value>"` 逐筆寫回（或用 `wrangler kv bulk put` 轉成 `[{key,value}]` 的 JSON）。
-3. Durable Object：`durableObjects.<綁定名稱>` 是 `[key, value]` 陣列，值為結構化資料，需寫回對應 DO 的 storage（key 與值原樣 `storage.put`）。目前沒有匯入端點，需臨時在該 DO 加一個匯入方法、還原後再移除。還原 EquipmentStore 時別漏掉 `equipment:initialized`。
+3. Durable Object：`durableObjects.<綁定名稱>` 是 `[key, value]` 陣列，值為結構化資料，需寫回對應 DO 的 storage（key 與值原樣 `storage.put`）。目前沒有匯入端點，需臨時在該 DO 加一個匯入方法、還原後再移除。還原 EquipmentStore 時別漏掉 `equipment:initialized`。社員名冊與收支帳目以 RecordStore 的 `records:*` 為準（含 `records:members:meta` 等版本資料），要還原名冊或帳目時請寫回 RecordStore；只寫回 KV 的 `members:list`、`finance:transactions` 不會生效，因為 RecordStore 只在第一次讀取時從 KV 搬移。
 4. **一致性限制**：備份是依序讀取各 Durable Object 與 KV，不是同一時間點的快照。讀取的幾秒內若有人新增或刪除資料，KV 與 DO 之間可能對不上（例如某位社員剛被刪除，但他的會議紀錄還在）。還原後請檢查這類關聯；備份檔的 `createdAt` 是開始備份的時間。
 5. 還原後請所有人重新登入（`session:*` 不在備份內），並檢查帳號、設備、表單與會議資料。
 
@@ -266,7 +304,7 @@
 3. **訪客**：名冊找不到時可用訪客身分簽到，並可勾選「同時加入非正式社員」（建立名冊資料，這堂算第 1 次免費體驗）。名冊已有該學號但姓名不符時不會建立重複資料。
 4. **幹部補簽／刪除／匯出**：出席名單可手動補簽社員或訪客、刪除、匯出 CSV（姓名開頭為 `=`、`+`、`-`、`@` 時會加 `'` 防止試算表公式注入）。刪除簽到或刪除場次會把已扣的免費次數退回。
 5. **社員資料**：社員管理列表與「系統設定 → 我的社員資料」顯示社課出席次數（累計／本學年）與本學年剩餘免費體驗次數。名冊的 `trialUses` 現在搭配 `trialYear`（學年）使用；沒有 `trialYear` 的舊資料視為建立當年的次數，幹部在名冊手動修改次數時會標記為本學年。
-* 部署：新增 `CLASS_STORE` Durable Object（`wrangler.toml` 的 migration `v7`）。出席紀錄存在 DO，名冊的 `trialUses` 仍在 KV `members:list`（讀改寫範圍只限該欄位）。
+* 部署：新增 `CLASS_STORE` Durable Object（`wrangler.toml` 的 migration `v7`）。出席紀錄存在 DO，名冊的 `trialUses` 存在社員名冊（見下方「社員名冊與收支帳目（RecordStore）」）。
 
 ### 3-4. 社團通訊與外部推播（Durable Object MessageStore）
 後台與桌面版提供專屬「社團通訊 / 訊息中心」（`/api/messages/*`、`/api/announcements/*`），所有訊息資料由 Cloudflare Workers **`MESSAGE_STORE` Durable Object**（原生 SQLite 儲存架構，`wrangler.toml` migration `v5`）集中管理，支援多端同步、未讀狀態追蹤與安全防護：
